@@ -53,6 +53,17 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   /** Must match an "Authorized redirect URI" of the Google OAuth client exactly. */
   GOOGLE_REDIRECT_URI: z.url().optional(),
+
+  // ── Auth: Telegram Login Widget ───────────────────────────
+  // Optional; /auth/telegram answers 503 until set. Token from @BotFather (keep secret).
+  TELEGRAM_BOT_TOKEN: z
+    .string()
+    .regex(/^\d+:[\w-]+$/, 'must look like 123456:ABC-xyz (from @BotFather)')
+    .optional(),
+  /** The bot's username without @, used by the frontend widget. */
+  TELEGRAM_BOT_USERNAME: z.string().optional(),
+  /** Telegram login data older than this is refused (seconds, default 1 hour). */
+  TELEGRAM_AUTH_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -4,3 +4,5 @@ process.env.JWT_ACCESS_SECRET ??= 'e2e-only-secret-e2e-only-secret-e2e-only-secr
 process.env.GOOGLE_CLIENT_ID ??= 'e2e-client-id.apps.googleusercontent.com';
 process.env.GOOGLE_CLIENT_SECRET ??= 'GOCSPX-e2e-only';
 process.env.GOOGLE_REDIRECT_URI ??= 'http://localhost:4000/api/v1/auth/google/callback';
+process.env.TELEGRAM_BOT_TOKEN ??= '123456789:e2e-only-telegram-bot-token';
+process.env.TELEGRAM_BOT_USERNAME ??= 'e2e_shop_bot';

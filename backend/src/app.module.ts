@@ -6,8 +6,10 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -19,7 +21,9 @@ import { HealthModule } from './modules/health/health.module.js';
 
     // Features (AuthModule first: its global guards protect every route)
     AuthModule,
+    AuditModule,
     HealthModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

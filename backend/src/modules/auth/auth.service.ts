@@ -153,6 +153,47 @@ export class AuthService {
     return { session, refresh: rotated };
   }
 
+  /** Adds a second login method (e.g. Telegram) to an existing, signed-in user. */
+  async linkIdentity(userId: string, identity: ExternalIdentity): Promise<void> {
+    const existing = await this.prisma.authAccount.findUnique({
+      where: {
+        provider_providerUserId: {
+          provider: identity.provider,
+          providerUserId: identity.providerUserId,
+        },
+      },
+      select: { userId: true },
+    });
+    if (existing?.userId === userId) return; // already linked
+    if (existing) {
+      throw new AppError(
+        'IDENTITY_IN_USE',
+        'This account is already linked to another user.',
+        HttpStatus.CONFLICT,
+      );
+    }
+    const sameProvider = await this.prisma.authAccount.findFirst({
+      where: { userId, provider: identity.provider },
+      select: { id: true },
+    });
+    if (sameProvider) {
+      throw new AppError(
+        'PROVIDER_ALREADY_LINKED',
+        `A ${identity.provider.toLowerCase()} account is already linked.`,
+        HttpStatus.CONFLICT,
+      );
+    }
+    await this.prisma.authAccount.create({
+      data: {
+        userId,
+        provider: identity.provider,
+        providerUserId: identity.providerUserId,
+        email: identity.email,
+        username: identity.username,
+      },
+    });
+  }
+
   logout(refreshToken: string | undefined): Promise<void> {
     return refreshToken ? this.refreshTokens.revoke(refreshToken) : Promise.resolve();
   }

@@ -30,7 +30,7 @@
 ## 3. Authentication
 
 - **Google:** Authorization Code flow + PKCE + state + nonce with `openid-client` (code exchanged on the server; `id_token` issuer, audience, expiry and nonce validated; `email_verified` required). Google redirects to the **API** (`/api/v1/auth/google/callback`), which sets the refresh cookie and redirects to the frontend. Users are identified by Google `sub`; an existing user with the same verified email is linked.
-- **Telegram:** Telegram Login Widget. Verify `hash` with HMAC-SHA256 (key = SHA256(bot token)); reject `auth_date` older than 24h.
+- **Telegram:** Telegram Login Widget (redirect or JavaScript mode). Verify `hash` with HMAC-SHA256 (key = SHA256(bot token)) over every field, timing-safe; reject `auth_date` older than 1 h; each signed payload usable once (Redis). Telegram shares no email, so Telegram users are matched by Telegram id, and staff invites by Telegram username. Staff can link Telegram to their Google account.
 - **Our tokens:** access JWT signed with `jose` (HS256, 15 min, `Authorization` header) + opaque refresh token (30 days, httpOnly cookie, stored as SHA-256, rotated on every use; reuse of a rotated token after 20 s revokes the whole family). The role is read from the database on every request, so role changes and disabled accounts apply immediately.
 - One user can link several identities (`AuthAccount`).
 - **Roles:** `ADMIN`, `STAFF`, `CUSTOMER`. First admin comes from `SUPER_ADMIN_EMAIL`. Staff join through `StaffInvite` (email or Telegram username + role). Everyone else becomes `CUSTOMER`.

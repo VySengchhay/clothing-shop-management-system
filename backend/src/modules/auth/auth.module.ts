@@ -8,18 +8,21 @@ import { GoogleOidcService } from './google/google-oidc.service.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { RefreshTokenService } from './refresh-token.service.js';
+import { TelegramAuthController } from './telegram/telegram-auth.controller.js';
+import { TelegramLoginService } from './telegram/telegram-login.service.js';
 
 @Module({
-  controllers: [GoogleAuthController, AuthController],
+  controllers: [GoogleAuthController, TelegramAuthController, AuthController],
   providers: [
     AccessTokenService,
     RefreshTokenService,
     AuthService,
     GoogleOidcService,
+    TelegramLoginService,
     // Global guards run in this order: who are you (401) → are you allowed (403).
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService, AccessTokenService],
+  exports: [AuthService, AccessTokenService, RefreshTokenService],
 })
 export class AuthModule {}

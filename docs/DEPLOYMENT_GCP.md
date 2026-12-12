@@ -43,7 +43,7 @@ These steps are done by the project owner. The code keeps every domain and secre
 
 1. **Namecheap DNS:** `A` records for `@`, `www`, `api` → GCP load balancer IP.
 2. **Google Cloud Console → Google Auth Platform:** client authorized origin `https://vysengchhay.shop`, redirect URI `https://api.vysengchhay.shop/api/v1/auth/google/callback`. Before real customers log in, go to **Audience → Publish app** (in Testing mode only listed test users can sign in).
-3. **@BotFather:** `/setdomain` → `vysengchhay.shop`.
+3. **@BotFather:** `/setdomain` → `vysengchhay.shop`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` on the VMs. The frontend widget's `data-auth-url` is `https://api.vysengchhay.shop/api/v1/auth/telegram/callback`.
 4. **Load balancer:** Google-managed SSL certificate for `vysengchhay.shop`, `www.vysengchhay.shop`, `api.vysengchhay.shop`. Route `api.*` to the API backend service and the rest to the web backend service.
 5. **S3 bucket CORS:** allow `https://vysengchhay.shop`.
 6. **Bakong:** set `BAKONG_ACCOUNT_ID` and `BAKONG_API_TOKEN`, then `BAKONG_MODE=live`. Renew the token before it expires.
