@@ -16,6 +16,9 @@ These steps are done by the project owner. The code keeps every domain and secre
 | Variable | Local | Production |
 |---|---|---|
 | `NODE_ENV` | `development` | `production` |
+| `TRUST_PROXY_HOPS` | `0` | `1` |
+| `LOG_JSON` | `false` | `true` |
+| `SWAGGER_ENABLED` | `true` | `false` |
 | `APP_URL` | `http://localhost:4000` | `https://api.vysengchhay.shop` |
 | `FRONTEND_URL` | `http://localhost:3000` | `https://vysengchhay.shop` |
 | `CORS_ORIGINS` | `http://localhost:3000` | `https://vysengchhay.shop` |
@@ -49,7 +52,8 @@ These steps are done by the project owner. The code keeps every domain and secre
 - **Database:** Cloud SQL for PostgreSQL 16 (automatic backups), not Postgres inside Docker.
 - **Redis:** Memorystore for Redis.
 - **API stays stateless** (JWT + Redis), so 2+ VMs can run behind the load balancer. BullMQ makes each job run once.
-- **Health check:** `GET /api/v1/health` (API), `GET /` (web).
+- **Health check:** `GET /ready` on the API (checks PostgreSQL + Redis; answers 503 for 3 s after SIGTERM so the LB drains first), `GET /` on the web.
+- Set `TRUST_PROXY_HOPS=1` and `LOG_JSON=true` on the VMs.
 - The API trusts the proxy (`trust proxy`) so client IPs and HTTPS are correct.
 - **Migrations:** run `npx prisma migrate deploy` once per release, not on every VM start.
 - **Secrets:** Google Secret Manager or a protected `.env` on the VM. Never commit `.env`.

@@ -13,18 +13,19 @@
 | Layer | Choice |
 |---|---|
 | Runtime | Node.js 22 LTS, TypeScript, npm |
-| Framework | NestJS 11 (modular monolith) |
+| Framework | NestJS 12, ESM (modular monolith) |
 | ORM | Prisma 7 (`prisma.config.ts`, `@prisma/adapter-pg`) |
 | Database | PostgreSQL 16 |
 | Redis | BullMQ jobs, cache, shared rate limit, checkout stock hold |
 | Storage | AWS S3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), MinIO in dev |
 | Uploads | Multer (memory storage) + `sharp` (resize to WebP) |
-| Validation | `class-validator` + `class-transformer` |
+| Validation | Zod (`StandardSchemaValidationPipe`, `@Body({ schema })`) |
 | Config | `@nestjs/config` with env validation (app will not start with missing values) |
 | Docs | `@nestjs/swagger` at `/docs` |
+| Health | `@nestjs/terminus`: `/health` (liveness), `/ready` (PostgreSQL + Redis) |
 | Security | `helmet`, `@nestjs/throttler` (Redis store), CORS whitelist |
-| Logging | `nestjs-pino` (JSON logs) |
-| Tests | Jest + Supertest |
+| Logging | Nest `ConsoleLogger` (JSON lines in production, `LOG_JSON=true`) |
+| Tests | Vitest + Supertest |
 
 ## 3. Authentication
 

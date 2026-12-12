@@ -4,7 +4,8 @@
 
 - Dev: `http://localhost:4000/api/v1`
 - Prod: `https://api.vysengchhay.shop/api/v1`
-- Swagger: `/docs` (disabled or protected in production)
+- Swagger: `/docs` (disabled or protected in production), JSON at `/docs/json`
+- Health (no prefix): `GET /health` (liveness), `GET /ready` (PostgreSQL + Redis, 503 when down)
 
 ## Success response
 
