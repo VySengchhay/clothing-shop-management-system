@@ -6,7 +6,7 @@ Full-stack system for a single clothing shop: an **online store** (customers bro
 
 | Part | Technology |
 |---|---|
-| Backend | NestJS 11, Prisma 7, PostgreSQL 16, Redis (BullMQ, cache, rate limit), AWS S3 |
+| Backend | NestJS 12, Prisma 7, PostgreSQL 16, Redis (BullMQ, cache, rate limit), AWS S3 |
 | Auth | Google (OAuth2 + OpenID Connect), Telegram Login — no passwords |
 | Payment | Bakong KHQR (mock mode for development), Cash (POS) |
 | Frontend | Nuxt 4, Tailwind CSS v4, Nuxt UI, Pinia |
@@ -29,7 +29,29 @@ docs/       Plans, API conventions, deployment notes
 
 ## Getting started
 
-Setup instructions are added as each build step is completed (see the step list in the backend plan).
+You need Docker Desktop and Node.js 22.
+
+```bash
+cp backend/.env.example backend/.env      # then set SUPER_ADMIN_EMAIL to your Google email
+docker compose up -d                      # api + postgres + redis + storage (S3)
+docker compose exec api npx prisma migrate deploy
+docker compose exec api npm run db:seed   # first admin + sample products
+```
+
+- API: http://localhost:4000/api/v1 · Swagger: http://localhost:4000/docs
+- Health: http://localhost:4000/health · Readiness: http://localhost:4000/ready
+
+More in [backend/README.md](backend/README.md).
+
+## Progress
+
+| Step | Status |
+|---|---|
+| 0. Repo + plans | ✅ |
+| 1. NestJS scaffold (config, errors, health, Swagger) | ✅ |
+| 2. Docker Compose + Dockerfile | ✅ |
+| 3. Prisma schema, first migration, seed | ✅ |
+| 4–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 
