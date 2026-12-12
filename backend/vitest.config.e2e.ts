@@ -8,7 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
-    setupFiles: ['dotenv/config'],
+    setupFiles: ['dotenv/config', './test/setup-env.ts'],
     fileParallelism: false,
     hookTimeout: 30_000,
   },

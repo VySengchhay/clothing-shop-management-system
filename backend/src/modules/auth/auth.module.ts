@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { AccessTokenService } from './access-token.service.js';
+import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
+import { GoogleAuthController } from './google/google-auth.controller.js';
+import { GoogleOidcService } from './google/google-oidc.service.js';
+import { AuthGuard } from './guards/auth.guard.js';
+import { RolesGuard } from './guards/roles.guard.js';
+import { RefreshTokenService } from './refresh-token.service.js';
+
+@Module({
+  controllers: [GoogleAuthController, AuthController],
+  providers: [
+    AccessTokenService,
+    RefreshTokenService,
+    AuthService,
+    GoogleOidcService,
+    // Global guards run in this order: who are you (401) → are you allowed (403).
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+  exports: [AuthService, AccessTokenService],
+})
+export class AuthModule {}

@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Injectable } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { HealthCheck, HealthCheckService, HealthIndicatorService } from '@nestjs/terminus';
 import { Redis } from 'ioredis';
+import { Public } from '../../common/auth/auth.decorators.js';
 import { RawResponse } from '../../common/interceptors/response-envelope.interceptor.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { REDIS } from '../../infra/redis/redis.module.js';
@@ -39,6 +40,7 @@ export class DependencyHealthIndicators {
  * - GET /ready:  PostgreSQL and Redis answer (readiness). 503 when not.
  */
 @ApiTags('health')
+@Public()
 @RawResponse()
 @Controller()
 export class HealthController {

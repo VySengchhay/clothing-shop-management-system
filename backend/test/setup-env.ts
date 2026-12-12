@@ -1,0 +1,6 @@
+// Loaded by the e2e config after dotenv: test-only values for settings a developer's .env may not have.
+process.env.NODE_ENV = 'test';
+process.env.JWT_ACCESS_SECRET ??= 'e2e-only-secret-e2e-only-secret-e2e-only-secret';
+process.env.GOOGLE_CLIENT_ID ??= 'e2e-client-id.apps.googleusercontent.com';
+process.env.GOOGLE_CLIENT_SECRET ??= 'GOCSPX-e2e-only';
+process.env.GOOGLE_REDIRECT_URI ??= 'http://localhost:4000/api/v1/auth/google/callback';

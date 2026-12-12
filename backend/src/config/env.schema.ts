@@ -31,6 +31,28 @@ export const envSchema = z.object({
 
   SWAGGER_ENABLED: bool.default(true),
   LOG_JSON: bool.default(false),
+
+  // ── Auth: our own tokens ──────────────────────────────────
+  /** HS256 key for access tokens, at least 32 characters (`openssl rand -base64 48`). */
+  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** Access token lifetime in seconds (default 15 minutes). */
+  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  /** Refresh token lifetime in days (default 30). */
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Cookie domain, e.g. .vysengchhay.shop in production. Empty locally. */
+  COOKIE_DOMAIN: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  /** true in production (HTTPS only cookies). */
+  COOKIE_SECURE: bool.default(false),
+
+  // ── Auth: Google (OAuth2 + OpenID Connect) ────────────────
+  // Optional so the API can run without them; /auth/google answers 503 until they are set.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Must match an "Authorized redirect URI" of the Google OAuth client exactly. */
+  GOOGLE_REDIRECT_URI: z.url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

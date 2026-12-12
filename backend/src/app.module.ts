@@ -6,6 +6,7 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -16,7 +17,8 @@ import { HealthModule } from './modules/health/health.module.js';
     PrismaModule,
     RedisModule,
 
-    // Features
+    // Features (AuthModule first: its global guards protect every route)
+    AuthModule,
     HealthModule,
   ],
   providers: [

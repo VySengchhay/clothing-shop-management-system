@@ -40,6 +40,8 @@
     "cookie-parser": "^1.4.7",
     "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
+    "jose": "^6.3.1",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

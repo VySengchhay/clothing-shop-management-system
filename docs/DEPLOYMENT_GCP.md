@@ -24,7 +24,8 @@ These steps are done by the project owner. The code keeps every domain and secre
 | `CORS_ORIGINS` | `http://localhost:3000` | `https://vysengchhay.shop` |
 | `COOKIE_DOMAIN` | *(empty)* | `.vysengchhay.shop` |
 | `COOKIE_SECURE` | `false` | `true` |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:3000/auth/callback` | `https://vysengchhay.shop/auth/callback` |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:4000/api/v1/auth/google/callback` | `https://api.vysengchhay.shop/api/v1/auth/google/callback` |
+| `JWT_ACCESS_SECRET` | any 32+ chars | new `openssl rand -base64 48`, never reuse the dev one |
 | `BAKONG_MODE` | `mock` | `live` |
 | `DATABASE_URL` | Docker postgres | Cloud SQL connection |
 | `REDIS_URL` | Docker redis | Memorystore address |
@@ -41,7 +42,7 @@ These steps are done by the project owner. The code keeps every domain and secre
 ## 2. Outside the code
 
 1. **Namecheap DNS:** `A` records for `@`, `www`, `api` → GCP load balancer IP.
-2. **Google Cloud Console → OAuth client:** authorized origin `https://vysengchhay.shop`; redirect URI `https://vysengchhay.shop/auth/callback`.
+2. **Google Cloud Console → Google Auth Platform:** client authorized origin `https://vysengchhay.shop`, redirect URI `https://api.vysengchhay.shop/api/v1/auth/google/callback`. Before real customers log in, go to **Audience → Publish app** (in Testing mode only listed test users can sign in).
 3. **@BotFather:** `/setdomain` → `vysengchhay.shop`.
 4. **Load balancer:** Google-managed SSL certificate for `vysengchhay.shop`, `www.vysengchhay.shop`, `api.vysengchhay.shop`. Route `api.*` to the API backend service and the rest to the web backend service.
 5. **S3 bucket CORS:** allow `https://vysengchhay.shop`.

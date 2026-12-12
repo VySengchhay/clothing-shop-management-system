@@ -62,8 +62,33 @@ List response:
 
 ## Auth
 
-- `Authorization: Bearer <accessToken>`
-- Refresh token in httpOnly cookie; `POST /auth/refresh` returns a new access token.
+Every route needs `Authorization: Bearer <accessToken>` unless it is public.
+
+**Sign in with Google (full-page redirects, not fetch):**
+
+1. Link the button to `GET /api/v1/auth/google?returnTo=/checkout`
+2. After Google, the API sets the refresh cookie and redirects to `FRONTEND_URL/auth/callback?returnTo=/checkout`
+3. That page calls `POST /api/v1/auth/refresh` (with `credentials: 'include'`) → `{ data: { accessToken, expiresIn, user } }`, then goes to `returnTo`
+4. On failure the API redirects to `FRONTEND_URL/login?error=cancelled|expired|email_unverified|account_disabled|google_failed`
+
+**Tokens:**
+
+- Access token: JWT, 15 minutes, kept in memory only (never localStorage).
+- Refresh token: httpOnly cookie `csm_rt` (path `/api/v1/auth`), 30 days, rotated on every refresh. The frontend cannot read it.
+- On page load, call `POST /auth/refresh` to restore the session (401 = not signed in).
+- An API call that answers **401 `TOKEN_EXPIRED`** → call `POST /auth/refresh` once (one at a time, shared by all requests) and retry.
+- A refresh that answers 401 → the user must sign in again.
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /auth/google` | public | Start Google sign-in |
+| `GET /auth/google/callback` | public | Google returns here |
+| `POST /auth/refresh` | cookie | New access token |
+| `POST /auth/logout` | cookie | Sign out this device (204) |
+| `POST /auth/logout-all` | bearer | Sign out all devices (204) |
+| `GET /auth/me` | bearer | Current user `{ id, email, name, avatarUrl, role }` |
+
+**Errors:** 401 `UNAUTHORIZED` (no token), 401 `TOKEN_EXPIRED` (bad/expired token), 401 `INVALID_REFRESH_TOKEN`, 403 `FORBIDDEN` (wrong role), 403 `ACCOUNT_DISABLED`.
 
 ## Route groups
 
