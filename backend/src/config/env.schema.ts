@@ -64,6 +64,34 @@ export const envSchema = z.object({
   TELEGRAM_BOT_USERNAME: z.string().optional(),
   /** Telegram login data older than this is refused (seconds, default 1 hour). */
   TELEGRAM_AUTH_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+
+  // ── File storage: AWS S3 (production) or RustFS (local, S3-compatible) ──
+  // Optional so the API runs without storage; uploads answer 503 until S3_BUCKET is set.
+  S3_BUCKET: z.string().min(3).optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  /** Only for S3-compatible servers (RustFS): e.g. http://storage:9000. Empty for AWS. */
+  S3_ENDPOINT: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /** The same server as the browser reaches it, for signed image links (http://localhost:9000). */
+  S3_PRESIGN_ENDPOINT: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /** Empty on AWS when the VM uses its own credentials (role / instance profile). */
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** true for RustFS/MinIO (http://host/bucket/key), false for AWS. */
+  S3_FORCE_PATH_STYLE: bool.default(false),
+  /**
+   * Public base URL for images, e.g. https://cdn.vysengchhay.shop (CloudFront in front of the bucket).
+   * Empty: images are served through /api/v1/media/... with short-lived signed links.
+   */
+  S3_PUBLIC_BASE_URL: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 
 export type Env = z.infer<typeof envSchema>;

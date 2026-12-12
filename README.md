@@ -33,6 +33,7 @@ You need Docker Desktop and Node.js 22.
 
 ```bash
 cp backend/.env.example backend/.env      # then set SUPER_ADMIN_EMAIL to your Google email
+nvm use                                   # Node 22 (.nvmrc)
 docker compose up -d                      # api + postgres + redis + storage (S3)
 docker compose exec api npx prisma migrate deploy
 docker compose exec api npm run db:seed   # first admin + sample products
@@ -54,7 +55,8 @@ More in [backend/README.md](backend/README.md).
 | 4. Google login, JWT + refresh rotation, roles | ✅ |
 | 5. Telegram login, staff invites, user management, audit log | ✅ |
 | 6. Catalog: categories, products, sizes/colors, search, Redis cache | ✅ |
-| 7–16 | Next (see docs/BACKEND_PLAN.md) |
+| 7. Product photos: S3 upload, WebP resize, signed links | ✅ |
+| 8–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

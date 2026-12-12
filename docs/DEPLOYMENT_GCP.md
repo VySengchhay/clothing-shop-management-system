@@ -29,7 +29,13 @@ These steps are done by the project owner. The code keeps every domain and secre
 | `BAKONG_MODE` | `mock` | `live` |
 | `DATABASE_URL` | Docker postgres | Cloud SQL connection |
 | `REDIS_URL` | Docker redis | Memorystore address |
+| `S3_BUCKET` | `clothing-shop-dev` | your bucket, e.g. `vysengchhay-shop-media` |
+| `S3_REGION` | `us-east-1` | e.g. `ap-southeast-1` (Singapore, closest to Cambodia) |
 | `S3_ENDPOINT` | RustFS `http://storage:9000` | *(empty for AWS S3)* |
+| `S3_PRESIGN_ENDPOINT` | `http://localhost:9000` | *(empty)* |
+| `S3_FORCE_PATH_STYLE` | `true` | `false` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | RustFS dev keys | IAM user keys (see below) |
+| `S3_PUBLIC_BASE_URL` | *(empty)* | optional CDN, e.g. `https://cdn.vysengchhay.shop` |
 | `JWT_*_SECRET` | dev values | long random secrets |
 
 ### frontend/.env
@@ -45,7 +51,11 @@ These steps are done by the project owner. The code keeps every domain and secre
 2. **Google Cloud Console → Google Auth Platform:** client authorized origin `https://vysengchhay.shop`, redirect URI `https://api.vysengchhay.shop/api/v1/auth/google/callback`. Before real customers log in, go to **Audience → Publish app** (in Testing mode only listed test users can sign in).
 3. **@BotFather:** `/setdomain` → `vysengchhay.shop`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` on the VMs. The frontend widget's `data-auth-url` is `https://api.vysengchhay.shop/api/v1/auth/telegram/callback`.
 4. **Load balancer:** Google-managed SSL certificate for `vysengchhay.shop`, `www.vysengchhay.shop`, `api.vysengchhay.shop`. Route `api.*` to the API backend service and the rest to the web backend service.
-5. **S3 bucket CORS:** allow `https://vysengchhay.shop`.
+5. **AWS S3 for product photos:**
+   - Create a bucket in `ap-southeast-1`, keep **Block all public access ON** (the API hands out signed links).
+   - Create an IAM user (or role) with only `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/products/*`; put its keys in `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
+   - No bucket CORS needed: uploads go through the API, browsers only follow signed links.
+   - Optional, faster: CloudFront in front of the bucket (Origin Access Control) with `cdn.vysengchhay.shop`, then set `S3_PUBLIC_BASE_URL=https://cdn.vysengchhay.shop`. Image URLs then point straight at the CDN.
 6. **Bakong:** set `BAKONG_ACCOUNT_ID` and `BAKONG_API_TOKEN`, then `BAKONG_MODE=live`. Renew the token before it expires.
 
 ## 3. Infrastructure checklist

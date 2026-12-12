@@ -154,6 +154,20 @@ Card: `{ id, name, slug, category, priceFrom, priceTo, sizes, colors, inStock, i
 
 Rules: prices are > 0 with at most 2 decimals (send `12.5`, `"12.50"`); sizes are upper-cased (`m` → `M`), colors title-cased (`navy blue` → `Navy Blue`); one variant per size + color. **Stock is never edited on a variant**: it changes only through inventory and sales. SKUs are generated when missing (`SFDJ-IND-32`).
 
+### Product photos (ADMIN + STAFF)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/products/:id/images` | Photos in display order |
+| `POST /admin/products/:id/images` | `multipart/form-data`, field **`files`** (1–8 files, max 5 MB each; JPEG, PNG, WebP, AVIF, HEIC; at least 200×200) |
+| `PATCH /admin/products/:id/images/:imageId` | `{ alt?, isPrimary: true? }` |
+| `PUT /admin/products/:id/images/order` | `{ imageIds: [...] }` (every id once) |
+| `DELETE /admin/products/:id/images/:imageId` | Delete; the next photo becomes main |
+
+Each photo is turned upright, stripped of metadata (GPS!) and stored as two WebP sizes: `thumbUrl` (fits 400×500, for lists) and `url` (fits 1200×1500, for the product page). The first photo of a product is the main one (`isPrimary`). Max 8 per product (409 `TOO_MANY_IMAGES`); bad files 400 `INVALID_IMAGE`; too large 413.
+
+Image URLs are stable: `…/api/v1/media/products/<id>/<image>-thumb.webp` redirects to a signed storage link (or, with a CDN configured, they point to the CDN directly). Use them as-is in `<img src>`.
+
 ### Database errors
 
 | HTTP | code | When |
