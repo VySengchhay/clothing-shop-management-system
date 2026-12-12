@@ -29,6 +29,9 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
 
+  /** The shop's time zone: order numbers (ORD-YYYYMMDD-…) and daily reports use the local day. */
+  SHOP_TIMEZONE: z.string().default('Asia/Phnom_Penh'),
+
   SWAGGER_ENABLED: bool.default(true),
   LOG_JSON: bool.default(false),
 

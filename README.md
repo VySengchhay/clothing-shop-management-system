@@ -58,7 +58,8 @@ More in [backend/README.md](backend/README.md).
 | 7. Product photos: S3 upload, WebP resize, signed links | ✅ |
 | 8. Inventory: stock-in, adjustments, history, low stock | ✅ |
 | 9. Customers: walk-in + online, phone lookup, purchase stats | ✅ |
-| 10–16 | Next (see docs/BACKEND_PLAN.md) |
+| 10. POS cash sale, order numbers, admin order list | ✅ |
+| 11–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

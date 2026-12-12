@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateParam } from '../../common/http/date-param.js';
 import { paginationQuerySchema } from '../../common/http/paginated.js';
 import { StockMovementType } from '../../generated/prisma/enums.js';
 
@@ -61,11 +62,6 @@ export const adjustSchema = z
     path: ['note'],
   });
 export type Adjust = z.infer<typeof adjustSchema>;
-
-/** "2026-12-01" or "2026-12-01T09:30:00+07:00" (a string, so Swagger can describe it). */
-const dateParam = z
-  .union([z.iso.date(), z.iso.datetime({ offset: true })])
-  .transform((value) => new Date(value));
 
 export const movementsQuerySchema = paginationQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(50),

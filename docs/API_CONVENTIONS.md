@@ -202,6 +202,28 @@ Phone numbers are accepted in any format (`012 345 678`, `012-345-678`, `+855 12
 | `GET /me/customer` | My name, email, pickup phone, order count, total spent (created on first use) |
 | `PATCH /me/customer` | `{ name?, phone? }` — the pickup phone the shop calls |
 
+### POS — counter sale (ADMIN + STAFF)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/pos/scan?code=` | Barcode or SKU → `{ variantId, productName, size, color, price, stockQuantity, forSale }` |
+| `POST /admin/pos/sales` | `{ items: [{ variantId, quantity }], customerId? \| newCustomer?: { name, phone? }, payment: { method: "CASH", cashReceived }, note? }` → the order with `payments[0].change` |
+
+- **Prices are never sent**: the server reads them and computes `total = Σ quantity × price` (exact decimals).
+- **All or nothing**: if any line is short, nothing is sold (409 `INSUFFICIENT_STOCK` with `available`). Stock goes down in the same transaction.
+- Send header **`Idempotency-Key: <new random id per sale>`**: a double click or retry returns the same sale instead of selling twice (409 `SALE_IN_PROGRESS` while the first is still saving).
+- A counter sale is paid and handed over at once: status `PICKED_UP`.
+- `newCustomer` with a phone that already exists uses that customer.
+- Errors: 400 `CASH_NOT_ENOUGH`, 409 `ITEM_NOT_AVAILABLE`, 409 `INSUFFICIENT_STOCK`.
+- Order numbers: `ORD-YYYYMMDD-0001`, by the shop's local day (`SHOP_TIMEZONE`, default Asia/Phnom_Penh).
+
+### Orders (ADMIN + STAFF)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/orders?channel=POS\|ONLINE&status=&customerId=&from=&to=&search=` | `search`: order number, pickup code, customer name or phone |
+| `GET /admin/orders/:id` | Items (prices as sold), payments (with change), customer, cashier, timestamps |
+
 ### Database errors
 
 | HTTP | code | When |
