@@ -28,7 +28,7 @@ These steps are done by the project owner. The code keeps every domain and secre
 | `BAKONG_MODE` | `mock` | `live` |
 | `DATABASE_URL` | Docker postgres | Cloud SQL connection |
 | `REDIS_URL` | Docker redis | Memorystore address |
-| `S3_ENDPOINT` | MinIO `http://minio:9000` | *(empty for AWS S3)* |
+| `S3_ENDPOINT` | RustFS `http://storage:9000` | *(empty for AWS S3)* |
 | `JWT_*_SECRET` | dev values | long random secrets |
 
 ### frontend/.env

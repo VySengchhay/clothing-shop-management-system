@@ -17,7 +17,7 @@
 | ORM | Prisma 7 (`prisma.config.ts`, `@prisma/adapter-pg`) |
 | Database | PostgreSQL 16 |
 | Redis | BullMQ jobs, cache, shared rate limit, checkout stock hold |
-| Storage | AWS S3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), MinIO in dev |
+| Storage | AWS S3 (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), RustFS (S3-compatible) in dev |
 | Uploads | Multer (memory storage) + `sharp` (resize to WebP) |
 | Validation | Zod (`StandardSchemaValidationPipe`, `@Body({ schema })`) |
 | Config | `@nestjs/config` with env validation (app will not start with missing values) |
@@ -146,7 +146,7 @@ Rule: controller (HTTP only) → service (business rules) → Prisma.
 |---|---|---|
 | 0 | Repo, `.gitignore`, docs | First commit |
 | 1 | NestJS scaffold, config validation, logger, helmet, CORS, `/health` | API runs |
-| 2 | Docker Compose: api, postgres, redis, minio | `docker compose up` starts everything |
+| 2 | Docker Compose: api, postgres, redis, storage (RustFS) | `docker compose up` starts everything |
 | 3 | Prisma 7 schema, migration, seed | Tables exist, admin seeded |
 | 4 | Google OIDC + JWT/refresh rotation + roles | Google login works |
 | 5 | Telegram login, account linking, staff invites | Telegram login works |

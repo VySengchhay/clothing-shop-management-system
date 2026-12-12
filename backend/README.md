@@ -8,7 +8,7 @@ From the **repository root**:
 
 ```bash
 cp backend/.env.example backend/.env      # first time only
-docker compose up -d                      # api + postgres + redis + minio
+docker compose up -d                      # api + postgres + redis + storage (S3)
 docker compose exec api npx prisma migrate dev   # create/apply migrations
 docker compose exec api npm run db:seed          # admin + sample products
 ```
@@ -16,12 +16,12 @@ docker compose exec api npm run db:seed          # admin + sample products
 - API: http://localhost:4000/api/v1
 - Swagger: http://localhost:4000/docs
 - Health: http://localhost:4000/health · Readiness: http://localhost:4000/ready
-- MinIO console: http://localhost:9001 (user `minio`, password `minio_dev_password`)
+- S3 storage console (RustFS): http://localhost:9001 (access key `shop_dev_access`, secret `shop_dev_secret_key`), bucket `clothing-shop-dev`
 
 ## Run on your machine (API outside Docker)
 
 ```bash
-docker compose up -d postgres redis minio  # from the repository root
+docker compose up -d postgres redis storage storage-init  # from the repository root
 cd backend
 cp .env.example .env
 npm install
