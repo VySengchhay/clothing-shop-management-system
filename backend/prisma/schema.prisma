@@ -327,6 +327,9 @@ model Order {
   readyAt      DateTime?    @map("ready_at") @db.Timestamptz(3)
   pickedUpAt   DateTime?    @map("picked_up_at") @db.Timestamptz(3)
   pickedUpById String?      @map("picked_up_by_id") @db.Uuid
+  /// Something staff must look at, e.g. PAID_BUT_OUT_OF_STOCK (paid after the hold ended and the
+  /// item was sold meanwhile → refund by hand) or AMOUNT_MISMATCH. Null when all is fine.
+  issue        String?      @db.VarChar(40)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -340,6 +343,7 @@ model Order {
   @@index([status, createdAt])
   @@index([channel, createdAt])
   @@index([customerId])
+  @@index([issue])
   @@map("orders")
 }
 
@@ -365,23 +369,25 @@ model OrderItem {
 }
 
 model Payment {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  orderId      String          @map("order_id") @db.Uuid
-  provider     PaymentProvider
-  status       PaymentStatus   @default(PENDING)
-  amount       Decimal         @db.Decimal(12, 2)
-  currency     String          @default("USD") @db.Char(3)
+  id            String          @id @default(uuid(7)) @db.Uuid
+  orderId       String          @map("order_id") @db.Uuid
+  provider      PaymentProvider
+  status        PaymentStatus   @default(PENDING)
+  amount        Decimal         @db.Decimal(12, 2)
+  currency      String          @default("USD") @db.Char(3)
   /// Bakong: md5 of the KHQR string, used to check the transaction.
-  externalRef  String?         @map("external_ref") @db.VarChar(128)
-  qrString     String?         @map("qr_string")
+  externalRef   String?         @map("external_ref") @db.VarChar(128)
+  qrString      String?         @map("qr_string")
   /// Cash: amount handed over by the customer (change = cashReceived - amount).
-  cashReceived Decimal?        @map("cash_received") @db.Decimal(12, 2)
-  expiresAt    DateTime?       @map("expires_at") @db.Timestamptz(3)
-  paidAt       DateTime?       @map("paid_at") @db.Timestamptz(3)
+  cashReceived  Decimal?        @map("cash_received") @db.Decimal(12, 2)
+  expiresAt     DateTime?       @map("expires_at") @db.Timestamptz(3)
+  paidAt        DateTime?       @map("paid_at") @db.Timestamptz(3)
+  /// When we last asked Bakong about this payment (background checks go oldest first).
+  lastCheckedAt DateTime?       @map("last_checked_at") @db.Timestamptz(3)
   /// Last raw answer from the provider, for debugging and disputes.
-  rawResponse  Json?           @map("raw_response")
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  rawResponse   Json?           @map("raw_response")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

@@ -26,7 +26,10 @@ These steps are done by the project owner. The code keeps every domain and secre
 | `COOKIE_SECURE` | `false` | `true` |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:4000/api/v1/auth/google/callback` | `https://api.vysengchhay.shop/api/v1/auth/google/callback` |
 | `JWT_ACCESS_SECRET` | any 32+ chars | new `openssl rand -base64 48`, never reuse the dev one |
-| `BAKONG_MODE` | `mock` | `live` |
+| `BAKONG_MODE` | `mock` | `live` (mock is refused in production) |
+| `BAKONG_ACCOUNT_ID` | *(empty)* | your Bakong account, e.g. `vysengchhay@aclb` |
+| `BAKONG_MERCHANT_NAME` | `Clothing Shop` | name shown in the bank app (max 25) |
+| `BAKONG_API_TOKEN` / `BAKONG_API_EMAIL` | *(empty)* | token from api-bakong.nbc.gov.kh and the email you registered (used to renew the token) |
 | `DATABASE_URL` | Docker postgres | Cloud SQL connection |
 | `REDIS_URL` | Docker redis | Memorystore address |
 | `S3_BUCKET` | `clothing-shop-dev` | your bucket, e.g. `vysengchhay-shop-media` |
@@ -56,7 +59,7 @@ These steps are done by the project owner. The code keeps every domain and secre
    - Create an IAM user (or role) with only `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/products/*`; put its keys in `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
    - No bucket CORS needed: uploads go through the API, browsers only follow signed links.
    - Optional, faster: CloudFront in front of the bucket (Origin Access Control) with `cdn.vysengchhay.shop`, then set `S3_PUBLIC_BASE_URL=https://cdn.vysengchhay.shop`. Image URLs then point straight at the CDN.
-6. **Bakong:** set `BAKONG_ACCOUNT_ID` and `BAKONG_API_TOKEN`, then `BAKONG_MODE=live`. Renew the token before it expires.
+6. **Bakong:** register at https://api-bakong.nbc.gov.kh, set `BAKONG_ACCOUNT_ID`, `BAKONG_API_TOKEN` and `BAKONG_API_EMAIL`, then `BAKONG_MODE=live`. The server renews an expired token by itself using the email. Check from the VM that `curl -I https://api-bakong.nbc.gov.kh` answers (the API may block some foreign IPs — if so, use a Singapore region or ask NBC).
 
 ## 3. Infrastructure checklist
 

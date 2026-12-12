@@ -60,7 +60,8 @@ More in [backend/README.md](backend/README.md).
 | 9. Customers: walk-in + online, phone lookup, purchase stats | ✅ |
 | 10. POS cash sale, order numbers, admin order list | ✅ |
 | 11. Online cart, checkout, 15-minute holds, my orders | ✅ |
-| 12–16 | Next (see docs/BACKEND_PLAN.md) |
+| 12. Bakong KHQR payment (mock mode now, live later), background jobs | ✅ |
+| 13–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

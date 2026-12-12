@@ -245,6 +245,20 @@ Line `status`: `OK`, `NOT_ENOUGH_STOCK` (see `available`), `UNAVAILABLE` (not so
 
 Checkout errors: 400 `CART_EMPTY`, 400 `PHONE_REQUIRED` (first order: send `phone`), 409 `PHONE_IN_USE`, 409 `INSUFFICIENT_STOCK`, 409 `ITEM_NOT_AVAILABLE`, 409 `TOO_MANY_PENDING_ORDERS` (max 2 unpaid orders).
 
+### Bakong KHQR payment (signed-in shopper)
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /me/orders/:id/pay/bakong` | Show the QR: `{ paymentId, orderId, orderNo, status, qr, md5, amount, currency, expiresAt, mode }`. Calling again returns the same QR. Draw `qr` as a QR code with the KHQR logo and a countdown to `expiresAt`. |
+| `GET /me/orders/:id/payment` | Poll every 3 s: `{ orderStatus, paymentStatus, pickupCode, paidAt, expiresAt }`. Also asks Bakong (at most once per 3 s). |
+| `POST /me/orders/:id/payment/mock-pay` | **Mock mode only** (404 in live mode): pretend the customer paid. |
+
+Flow: checkout → `pay/bakong` → customer scans with any Cambodian bank app → background job (every 5 s) or the poll sees the payment → order `PAID` + 6-letter `pickupCode` (show it big; staff check it at pickup) and stock goes down.
+
+Errors: 409 `ORDER_EXPIRED` (time ran out — check out again), 409 `ORDER_NOT_PAYABLE` (already paid or cancelled), 404 `ORDER_NOT_FOUND`.
+
+Order `issue` (staff only): `PAYMENT_MISMATCH` (wrong amount/account — not paid), `PAID_BUT_OUT_OF_STOCK` (paid late after the item sold — refund the customer).
+
 ### Database errors
 
 | HTTP | code | When |

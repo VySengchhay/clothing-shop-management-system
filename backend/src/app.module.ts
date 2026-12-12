@@ -17,6 +17,7 @@ import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -42,6 +43,8 @@ import { UsersModule } from './modules/users/users.module.js';
     CustomersModule,
     OrdersModule,
     CartModule,
+    // Jobs read process.env here: ConfigModule has loaded .env by the time modules are imported.
+    PaymentsModule.register({ jobs: process.env.JOBS_ENABLED !== 'false' }),
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

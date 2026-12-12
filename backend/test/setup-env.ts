@@ -6,3 +6,5 @@ process.env.GOOGLE_CLIENT_SECRET ??= 'GOCSPX-e2e-only';
 process.env.GOOGLE_REDIRECT_URI ??= 'http://localhost:4000/api/v1/auth/google/callback';
 process.env.TELEGRAM_BOT_TOKEN ??= '123456789:e2e-only-telegram-bot-token';
 process.env.TELEGRAM_BOT_USERNAME ??= 'e2e_shop_bot';
+process.env.JOBS_ENABLED = 'false'; // tests call the payment service directly
+process.env.BAKONG_MODE = 'mock';

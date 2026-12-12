@@ -29,6 +29,33 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
 
+  // ── Payments: Bakong KHQR ─────────────────────────────────
+  /** mock: no real money, a test button marks QRs as paid. live: real Bakong API. */
+  BAKONG_MODE: z.enum(['mock', 'live']).default('mock'),
+  /** Where the money goes, e.g. yourname@aclb (needed for live). */
+  BAKONG_ACCOUNT_ID: z
+    .string()
+    .trim()
+    .regex(/^[\w.-]+@[\w]+$/, 'looks like name@bank')
+    .max(32)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /** Shown in the customer's banking app (max 25 characters). */
+  BAKONG_MERCHANT_NAME: z.string().trim().min(1).max(25).default('Clothing Shop'),
+  BAKONG_MERCHANT_CITY: z.string().trim().min(1).max(15).default('Phnom Penh'),
+  BAKONG_API_URL: z.url().default('https://api-bakong.nbc.gov.kh'),
+  /** Token from https://api-bakong.nbc.gov.kh/register (expires; renewed with BAKONG_API_EMAIL). */
+  BAKONG_API_TOKEN: z.string().optional(),
+  /** The email registered with Bakong: lets the API renew an expired token by itself. */
+  BAKONG_API_EMAIL: z
+    .email()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  /** Keep checking a QR this long after its order expired, to catch customers who pay late. */
+  PAYMENT_LATE_GRACE_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+  /** Background jobs (payment checks, order expiry). Tests turn them off. */
+  JOBS_ENABLED: bool.default(true),
+
   /** The shop's time zone: order numbers (ORD-YYYYMMDD-…) and daily reports use the local day. */
   SHOP_TIMEZONE: z.string().default('Asia/Phnom_Penh'),
 
@@ -104,6 +131,21 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Rules that involve several variables at once. */
+function crossCheck(env: Env): string[] {
+  const problems: string[] = [];
+  if (env.BAKONG_MODE === 'live') {
+    if (!env.BAKONG_ACCOUNT_ID) problems.push('BAKONG_ACCOUNT_ID: required when BAKONG_MODE=live');
+    if (!env.BAKONG_API_TOKEN && !env.BAKONG_API_EMAIL) {
+      problems.push('BAKONG_API_TOKEN or BAKONG_API_EMAIL: required when BAKONG_MODE=live');
+    }
+  }
+  if (env.NODE_ENV === 'production' && env.BAKONG_MODE === 'mock') {
+    problems.push('BAKONG_MODE: "mock" is not allowed in production (anyone could fake a payment)');
+  }
+  return problems;
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const result = envSchema.safeParse(raw);
   if (!result.success) {
@@ -111,6 +153,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('\n');
     throw new Error(`Invalid environment variables:\n${problems}`);
+  }
+  const crossProblems = crossCheck(result.data);
+  if (crossProblems.length > 0) {
+    throw new Error(
+      `Invalid environment variables:\n${crossProblems.map((p) => `  - ${p}`).join('\n')}`,
+    );
   }
   return result.data;
 }

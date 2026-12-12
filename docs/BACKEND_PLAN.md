@@ -88,9 +88,11 @@ Checkout → Order (PENDING_PAYMENT, holds its items 15 min)
         → not paid in 15 min: EXPIRED, hold released
 ```
 
-- `PaymentProvider` interface: `BakongKhqrProvider`, `BakongMockProvider`, `CashProvider`.
-- `BAKONG_MODE=mock` works with no Bakong credentials. `live` needs `BAKONG_ACCOUNT_ID` and `BAKONG_API_TOKEN` (the token expires and must be renewed — kept in env only).
-- Processing is idempotent: the same "paid" result twice changes nothing.
+- Built in step 12: `modules/payments/` — `khqr/` (KHQR string, byte-for-byte the same as the official NBC `bakong-khqr` SDK, tested), `bakong/` (live + mock gateways), `payments.jobs.ts` (BullMQ: check open payments every 5 s, expire orders every 30 s).
+- `BAKONG_MODE=mock` works with no Bakong credentials (a "simulate paid" button endpoint). `live` needs `BAKONG_ACCOUNT_ID` and `BAKONG_API_TOKEN` and/or `BAKONG_API_EMAIL` (an expired token is renewed automatically with the email). Mock is refused in production.
+- Processing is idempotent: the same "paid" result twice changes nothing. One open Bakong payment per order (partial unique index).
+- Every payment is checked: account, currency and amount must match, else `issue = PAYMENT_MISMATCH` and the order is not paid.
+- Late payment (after the 15 min hold, within `PAYMENT_LATE_GRACE_MINUTES`): PAID if the items are still in stock, otherwise the order stays EXPIRED with `issue = PAID_BUT_OUT_OF_STOCK` for staff to refund — stock never goes below zero.
 
 ## 6. Redis usage
 
