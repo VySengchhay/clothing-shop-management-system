@@ -56,7 +56,8 @@ More in [backend/README.md](backend/README.md).
 | 5. Telegram login, staff invites, user management, audit log | ✅ |
 | 6. Catalog: categories, products, sizes/colors, search, Redis cache | ✅ |
 | 7. Product photos: S3 upload, WebP resize, signed links | ✅ |
-| 8–16 | Next (see docs/BACKEND_PLAN.md) |
+| 8. Inventory: stock-in, adjustments, history, low stock | ✅ |
+| 9–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

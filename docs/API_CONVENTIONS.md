@@ -168,6 +168,18 @@ Each photo is turned upright, stripped of metadata (GPS!) and stored as two WebP
 
 Image URLs are stable: `…/api/v1/media/products/<id>/<image>-thumb.webp` redirects to a signed storage link (or, with a CDN configured, they point to the CDN directly). Use them as-is in `<img src>`.
 
+### Inventory (ADMIN + STAFF)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/inventory/summary` | `{ variants, units, outOfStock, lowStock, retailValue }` |
+| `GET /admin/inventory/low-stock?outOfStock=&page=&limit=` | Variants at or below their own `lowStockThreshold`, emptiest first |
+| `GET /admin/inventory/movements?variantId=&productId=&type=IN\|SALE\|ADJUST&from=&to=` | Stock history, newest first: `{ type, quantity, stockBefore, stockAfter, reason, user, order, product, variant }` |
+| `POST /admin/inventory/stock-in` | Goods received: `{ items: [{ variantId, quantity }], note? }` — all lines or none |
+| `POST /admin/inventory/adjust` | `{ mode: "set", variantId, quantity, reason, note? }` (stocktake count) or `{ mode: "delta", variantId, quantity: -2, reason, note? }`. `reason`: `COUNT`, `DAMAGED`, `LOST`, `RETURNED_TO_SUPPLIER`, `FOUND`, `OTHER` (needs `note`) |
+
+Stock changes only here and in sales, always one atomic update plus one movement row, so stock always equals the sum of its history. Stock never goes below 0: 409 `INSUFFICIENT_STOCK` with `details: { available, requested }`. Simultaneous sales of the last item: exactly one wins.
+
 ### Database errors
 
 | HTTP | code | When |
