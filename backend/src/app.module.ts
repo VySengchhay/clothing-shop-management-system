@@ -4,11 +4,14 @@ import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
 import { validateEnv } from './config/env.schema.js';
+import { CacheModule } from './infra/cache/cache.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CategoriesModule } from './modules/categories/categories.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { ProductsModule } from './modules/products/products.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -18,12 +21,15 @@ import { UsersModule } from './modules/users/users.module.js';
     // Infrastructure
     PrismaModule,
     RedisModule,
+    CacheModule,
 
     // Features (AuthModule first: its global guards protect every route)
     AuthModule,
     AuditModule,
     HealthModule,
     UsersModule,
+    CategoriesModule,
+    ProductsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

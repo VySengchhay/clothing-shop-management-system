@@ -53,7 +53,8 @@ More in [backend/README.md](backend/README.md).
 | 3. Prisma schema, first migration, seed | ✅ |
 | 4. Google login, JWT + refresh rotation, roles | ✅ |
 | 5. Telegram login, staff invites, user management, audit log | ✅ |
-| 6–16 | Next (see docs/BACKEND_PLAN.md) |
+| 6. Catalog: categories, products, sizes/colors, search, Redis cache | ✅ |
+| 7–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

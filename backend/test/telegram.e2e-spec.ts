@@ -180,7 +180,7 @@ describe('Telegram login (e2e)', () => {
 
     const viaTelegram = await request(app.getHttpServer())
       .post('/api/v1/auth/telegram')
-      .send(widget({ id: tg.id!, username: tg.username!, auth_date: now() - (seq % 50) - 1 }))
+      .send(widget({ id: tg.id!, username: tg.username!, auth_date: now() - 10 }))
       .expect(200);
     expect(viaTelegram.body.data.user.email).toBe(email);
 
@@ -199,7 +199,7 @@ describe('Telegram login (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/telegram/link')
       .set('Authorization', `Bearer ${otherSession.accessToken}`)
-      .send(widget({ id: tg.id!, username: tg.username!, auth_date: now() - (seq % 50) - 1 }))
+      .send(widget({ id: tg.id!, username: tg.username!, auth_date: now() - 20 }))
       .expect(409);
     expect(res.body.error.code).toBe('IDENTITY_IN_USE');
   });

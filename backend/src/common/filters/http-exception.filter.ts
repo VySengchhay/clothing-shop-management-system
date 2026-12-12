@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AppError } from '../errors/app-error.js';
+import { mapPrismaError } from '../errors/prisma-errors.js';
 
 export interface ErrorBody {
   error: {
@@ -52,6 +53,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
       res
         .status(status)
         .json({ error: this.describe(exception, status), requestId } satisfies ErrorBody);
+      return;
+    }
+
+    const known = mapPrismaError(exception);
+    if (known) {
+      const { status, code, message, details } = known;
+      res.status(status).json({ error: { code, message, details }, requestId } satisfies ErrorBody);
       return;
     }
 

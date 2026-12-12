@@ -122,3 +122,42 @@ User object: `{ id, email, name, avatarUrl, role, status, lastLoginAt, createdAt
 | `/store/*` | Public catalog |
 | `/me/*` | Logged-in user (cart, orders) |
 | `/admin/*` | ADMIN / STAFF (some ADMIN only) |
+
+## Catalog
+
+### Store (public, cached in Redis for 5 min; any admin change refreshes it at once)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /store/categories` | Active categories as a tree `[{ id, name, slug, children: [...] }]` |
+| `GET /store/products` | Product cards. Query: `search`, `category` (slug; a parent includes its sub-categories), `size`, `color`, `minPrice`, `maxPrice`, `inStock=true`, `sort=newest\|price_asc\|price_desc\|name`, `page`, `limit` (max 48) |
+| `GET /store/products/:slug` | Product page: `sizes`, `colors`, `variants[{ id, sku, size, color, price, inStock, available }]`, `images` |
+
+Card: `{ id, name, slug, category, priceFrom, priceTo, sizes, colors, inStock, image }`. `available` is exact up to 10 ("Only 3 left"), then 10.
+
+### Admin (ADMIN + STAFF; delete = ADMIN only)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/categories` | All categories with `productCount` |
+| `POST /admin/categories` | `{ name, slug?, parentId?, description?, isActive?, sortOrder? }` (ADMIN). Two levels max |
+| `PATCH /admin/categories/:id` | Rename, move, hide, re-order (ADMIN) |
+| `DELETE /admin/categories/:id` | Only when empty, else 409 `CATEGORY_NOT_EMPTY` (ADMIN) |
+| `GET /admin/products` | Query: `search` (name/SKU/barcode), `categoryId`, `isActive`, `lowStock=true`, `page`, `limit` |
+| `GET /admin/products/:id` | Product with every variant (`stockQuantity`, `lowStockThreshold`, `isLowStock`, `priceOverride`) |
+| `POST /admin/products` | `{ name, categoryId, basePrice, slug?, description?, isActive?, variants?: [{ size, color, sku?, price?, lowStockThreshold?, barcode?, initialStock? }] }` |
+| `PATCH /admin/products/:id` | `{ name?, slug?, description?, categoryId?, basePrice?, isActive? }` |
+| `DELETE /admin/products/:id` | Soft delete (ADMIN) |
+| `POST /admin/products/:id/variants` | Add a size/color |
+| `PATCH /admin/variants/:id` | `{ size?, color?, sku?, price? (null = use base price), lowStockThreshold?, barcode?, isActive? }` |
+| `DELETE /admin/variants/:id` | Only if never sold, else 409 `VARIANT_HAS_SALES` (ADMIN) |
+
+Rules: prices are > 0 with at most 2 decimals (send `12.5`, `"12.50"`); sizes are upper-cased (`m` → `M`), colors title-cased (`navy blue` → `Navy Blue`); one variant per size + color. **Stock is never edited on a variant**: it changes only through inventory and sales. SKUs are generated when missing (`SFDJ-IND-32`).
+
+### Database errors
+
+| HTTP | code | When |
+|---|---|---|
+| 409 | `DUPLICATE` (`details.field`) | A unique value is taken (slug, SKU, barcode, size+color) |
+| 409 | `REFERENCE_ERROR` | A related record is missing or still in use |
+| 400 | `RULE_VIOLATION` | A database rule (price > 0, stock ≥ 0) |
