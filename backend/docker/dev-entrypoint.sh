@@ -10,7 +10,8 @@ STAMP=node_modules/.package-lock.sha256
 
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$LOCK_HASH" ]; then
   echo "package-lock.json changed — installing dependencies..."
-  npm install --no-audit --no-fund
+  # --no-save: never rewrite package-lock.json from inside the container
+  npm install --no-save --no-audit --no-fund
   echo "$LOCK_HASH" > "$STAMP"
 fi
 

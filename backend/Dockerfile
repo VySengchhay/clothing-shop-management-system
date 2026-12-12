@@ -18,6 +18,8 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
+# Same npm major as the developers (npm 10 rewrites package-lock.json differently)
+RUN npm install -g npm@11 --no-audit --no-fund
 
 # ─── deps: all dependencies (dev included) ──────────────────
 FROM base AS deps
