@@ -262,6 +262,19 @@ describe('Inventory (e2e)', () => {
       user: { name: `E2E ${RUN} staff` },
     });
 
+    const today = new Date().toISOString().slice(0, 10);
+    const dated = await api()
+      .get(`/api/v1/admin/inventory/movements?variantId=${s.id}&from=${today}`)
+      .set(as())
+      .expect(200);
+    expect(dated.body.meta.total).toBe(3);
+    const future = await api()
+      .get(`/api/v1/admin/inventory/movements?variantId=${s.id}&from=2099-01-01`)
+      .set(as())
+      .expect(200);
+    expect(future.body.meta.total).toBe(0);
+    await api().get('/api/v1/admin/inventory/movements?from=yesterday').set(as()).expect(400);
+
     const onlyIn = await api()
       .get(`/api/v1/admin/inventory/movements?variantId=${s.id}&type=IN`)
       .set(as())

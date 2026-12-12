@@ -62,13 +62,18 @@ export const adjustSchema = z
   });
 export type Adjust = z.infer<typeof adjustSchema>;
 
+/** "2026-12-01" or "2026-12-01T09:30:00+07:00" (a string, so Swagger can describe it). */
+const dateParam = z
+  .union([z.iso.date(), z.iso.datetime({ offset: true })])
+  .transform((value) => new Date(value));
+
 export const movementsQuerySchema = paginationQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   variantId: z.uuid().optional(),
   productId: z.uuid().optional(),
   type: z.enum(StockMovementType).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  from: dateParam.optional(),
+  to: dateParam.optional(),
 });
 export type MovementsQuery = z.infer<typeof movementsQuerySchema>;
 

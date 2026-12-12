@@ -48,6 +48,25 @@ describe('Health & HTTP conventions (e2e)', () => {
     expect(unsafe.headers['x-request-id']).not.toBe('bad id <script>');
   });
 
+  it('the Swagger document builds and lists every module', async () => {
+    const res = await request(app.getHttpServer()).get('/docs/json').expect(200);
+    const tags = new Set(
+      Object.values(res.body.paths as Record<string, Record<string, { tags?: string[] }>>).flatMap(
+        (methods) => Object.values(methods).flatMap((op) => op.tags ?? []),
+      ),
+    );
+    for (const tag of [
+      'auth',
+      'health',
+      'store',
+      'admin: users',
+      'admin: catalog',
+      'admin: inventory',
+    ]) {
+      expect(tags).toContain(tag);
+    }
+  });
+
   it('only allows configured CORS origins', async () => {
     const allowed = await request(app.getHttpServer())
       .get('/health')
