@@ -180,6 +180,28 @@ Image URLs are stable: `…/api/v1/media/products/<id>/<image>-thumb.webp` redir
 
 Stock changes only here and in sales, always one atomic update plus one movement row, so stock always equals the sum of its history. Stock never goes below 0: 409 `INSUFFICIENT_STOCK` with `details: { available, requested }`. Simultaneous sales of the last item: exactly one wins.
 
+### Customers
+
+Phone numbers are accepted in any format (`012 345 678`, `012-345-678`, `+855 12 345 678`) and stored as `+85512345678`; responses also give `phoneDisplay: "012 345 678"`. One phone number belongs to one customer (409 `PHONE_IN_USE`).
+
+**Staff (ADMIN + STAFF; delete = ADMIN)**
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/customers?search=&type=ONLINE\|WALK_IN&sort=newest\|name\|top_spenders` | List with `orderCount`, `totalSpent`, `lastOrderAt` (paid orders only). `search`: name, email, or part of a phone |
+| `GET /admin/customers/lookup?phone=` | At the counter: find by phone, 404 if new |
+| `GET /admin/customers/:id` | Details + 10 latest orders |
+| `POST /admin/customers` | Walk-in: `{ name, phone?, email?, note? }` |
+| `PATCH /admin/customers/:id` | `{ name?, phone? (null removes), email?, note? }` |
+| `DELETE /admin/customers/:id` | Only without orders or online account (409 `CUSTOMER_HAS_ORDERS` / `CUSTOMER_HAS_ACCOUNT`) |
+
+**Shopper (signed in)**
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /me/customer` | My name, email, pickup phone, order count, total spent (created on first use) |
+| `PATCH /me/customer` | `{ name?, phone? }` — the pickup phone the shop calls |
+
 ### Database errors
 
 | HTTP | code | When |
