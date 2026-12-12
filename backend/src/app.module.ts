@@ -5,11 +5,13 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
 import { validateEnv } from './config/env.schema.js';
 import { CacheModule } from './infra/cache/cache.module.js';
+import { IdempotencyModule } from './infra/idempotency/idempotency.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { StorageModule } from './infra/storage/storage.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CartModule } from './modules/cart/cart.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -27,6 +29,7 @@ import { UsersModule } from './modules/users/users.module.js';
     RedisModule,
     CacheModule,
     StorageModule,
+    IdempotencyModule,
 
     // Features (AuthModule first: its global guards protect every route)
     AuthModule,
@@ -38,6 +41,7 @@ import { UsersModule } from './modules/users/users.module.js';
     InventoryModule,
     CustomersModule,
     OrdersModule,
+    CartModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

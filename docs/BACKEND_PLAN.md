@@ -80,7 +80,7 @@ POS:     PENDING_PAYMENT → PICKED_UP (paid and handed over at the counter)
 ## 5. Bakong KHQR payment
 
 ```
-Checkout → Order (PENDING_PAYMENT) + Redis stock hold (15 min)
+Checkout → Order (PENDING_PAYMENT, holds its items 15 min)
         → generate KHQR string + md5 → Payment saved
         → frontend shows QR + countdown, polls payment status
         → BullMQ job checks Bakong "check transaction by md5" every few seconds
@@ -99,9 +99,11 @@ Checkout → Order (PENDING_PAYMENT) + Redis stock hold (15 min)
 | BullMQ | Payment check + order expiry; each job runs once even with several VMs |
 | Throttler storage | Rate limits shared across all VMs |
 | Cache | Product list, categories, product detail (cleared on admin edit) |
-| Stock hold | Reserve items for 15 min during checkout |
+| ~~Stock hold~~ | Holds are the unpaid orders themselves (database), see below |
 
 Carts, orders, payments and users are stored in PostgreSQL only.
+
+**Holds (changed during step 11):** a hold is an order in `PENDING_PAYMENT` whose `expiresAt` has not passed. Available = stock − held. Checkout and POS lock the variant rows and check availability in one transaction. This cannot drift from the orders and ends by itself when time is up, unlike a separate Redis counter.
 
 ## 7. Folder structure
 

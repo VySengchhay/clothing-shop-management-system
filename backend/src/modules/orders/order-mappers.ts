@@ -1,6 +1,21 @@
 import { money, toMoney } from '../../common/money.js';
 import { formatPhone } from '../../common/phone.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { OrderStatus } from '../../generated/prisma/enums.js';
+
+/**
+ * An unpaid order whose hold time has passed is EXPIRED, even before the background job
+ * (step 12) writes that status: the hold already ended, so the shopper and staff see it now.
+ */
+export function effectiveStatus(
+  status: OrderStatus,
+  expiresAt: Date | null,
+  now = new Date(),
+): OrderStatus {
+  return status === OrderStatus.PENDING_PAYMENT && expiresAt && expiresAt <= now
+    ? OrderStatus.EXPIRED
+    : status;
+}
 
 export const ORDER_DETAIL_SELECT = {
   id: true,
@@ -58,7 +73,7 @@ export function toOrderDetail(row: OrderDetailRow) {
     id: row.id,
     orderNo: row.orderNo,
     channel: row.channel,
-    status: row.status,
+    status: effectiveStatus(row.status, row.expiresAt),
     customer: row.customer
       ? {
           id: row.customer.id,
@@ -104,6 +119,14 @@ export function toOrderDetail(row: OrderDetailRow) {
 
 export type OrderDetail = ReturnType<typeof toOrderDetail>;
 
+/** What a shopper sees of an order: without staff-only fields (who rang it up / handed it out). */
+export function forCustomer<T extends { createdBy?: unknown; pickedUpBy?: unknown }>(order: T) {
+  const { createdBy: _createdBy, pickedUpBy: _pickedUpBy, ...rest } = order;
+  return rest;
+}
+
+export type CustomerOrderDetail = ReturnType<typeof forCustomer<OrderDetail>>;
+
 export const ORDER_LIST_SELECT = {
   id: true,
   orderNo: true,
@@ -111,6 +134,7 @@ export const ORDER_LIST_SELECT = {
   status: true,
   total: true,
   currency: true,
+  expiresAt: true,
   paidAt: true,
   pickedUpAt: true,
   createdAt: true,
@@ -127,10 +151,11 @@ export function toOrderListItem(row: OrderListRow) {
     id: row.id,
     orderNo: row.orderNo,
     channel: row.channel,
-    status: row.status,
+    status: effectiveStatus(row.status, row.expiresAt),
     total: money(row.total),
     currency: row.currency,
     paymentMethod: row.payments[0]?.provider ?? null,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
     lines: row._count.items,
     customer: row.customer
       ? {

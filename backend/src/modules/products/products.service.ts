@@ -9,6 +9,7 @@ import { StockMovementType } from '../../generated/prisma/enums.js';
 import { CatalogCacheService } from '../../infra/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { heldQuantities } from '../inventory/stock-holds.js';
 import {
   ADMIN_PRODUCT_SELECT,
   STORE_CARD_SELECT,
@@ -72,7 +73,11 @@ export class ProductsService {
         }),
         this.prisma.product.count({ where }),
       ]);
-      return { items: rows.map((row) => toStoreCard(row, this.images.url)), total };
+      const held = await heldQuantities(
+        this.prisma,
+        rows.flatMap((row) => row.variants.map((v) => v.id)),
+      );
+      return { items: rows.map((row) => toStoreCard(row, this.images.url, held)), total };
     });
   }
 
@@ -83,7 +88,11 @@ export class ProductsService {
         select: STORE_DETAIL_SELECT,
       });
       if (!row) throw productNotFound();
-      return toStoreDetail(row, this.images.url);
+      const held = await heldQuantities(
+        this.prisma,
+        row.variants.map((v) => v.id),
+      );
+      return toStoreDetail(row, this.images.url, held);
     });
   }
 

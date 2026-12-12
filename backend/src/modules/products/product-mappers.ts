@@ -29,7 +29,7 @@ export const STORE_CARD_SELECT = {
   category: { select: { name: true, slug: true } },
   variants: {
     where: { isActive: true },
-    select: { size: true, color: true, price: true, stockQuantity: true },
+    select: { id: true, size: true, color: true, price: true, stockQuantity: true },
   },
   images: {
     orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
@@ -63,6 +63,7 @@ export interface StoreProductCard {
 export function toStoreCard(
   row: StoreCardRow,
   imageUrl: (key: string) => string | null,
+  held: Map<string, number> = new Map(),
 ): StoreProductCard {
   const prices = row.variants.map((v) => v.price ?? row.basePrice);
   const sorted = prices.length ? prices.sort((a, b) => a.comparedTo(b)) : [row.basePrice];
@@ -76,7 +77,7 @@ export function toStoreCard(
     priceTo: money(sorted[sorted.length - 1]!),
     sizes: unique(row.variants.map((v) => v.size)).sort(compareSizes),
     colors: unique(row.variants.map((v) => v.color)),
-    inStock: row.variants.some((v) => v.stockQuantity > 0),
+    inStock: row.variants.some((v) => v.stockQuantity - (held.get(v.id) ?? 0) > 0),
     image: image ? { url: imageUrl(image.keyThumb), alt: image.alt } : null,
   };
 }
@@ -105,7 +106,11 @@ type StoreDetailRow = Prisma.ProductGetPayload<{ select: typeof STORE_DETAIL_SEL
 /** How many units the store page says are left (never the exact warehouse count above this). */
 const SHOWN_STOCK_CAP = 10;
 
-export function toStoreDetail(row: StoreDetailRow, imageUrl: (key: string) => string | null) {
+export function toStoreDetail(
+  row: StoreDetailRow,
+  imageUrl: (key: string) => string | null,
+  held: Map<string, number> = new Map(),
+) {
   const variants = row.variants
     .map((v) => ({
       id: v.id,
@@ -113,9 +118,9 @@ export function toStoreDetail(row: StoreDetailRow, imageUrl: (key: string) => st
       size: v.size,
       color: v.color,
       price: money(v.price ?? row.basePrice),
-      inStock: v.stockQuantity > 0,
+      inStock: v.stockQuantity - (held.get(v.id) ?? 0) > 0,
       /** Exact when 10 or fewer ("Only 3 left"), otherwise 10. */
-      available: Math.min(v.stockQuantity, SHOWN_STOCK_CAP),
+      available: Math.max(0, Math.min(v.stockQuantity - (held.get(v.id) ?? 0), SHOWN_STOCK_CAP)),
     }))
     .sort((a, b) => a.color.localeCompare(b.color) || compareSizes(a.size, b.size));
 

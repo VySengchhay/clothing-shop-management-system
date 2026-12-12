@@ -1,14 +1,9 @@
 import { Body, Controller, Get, Headers, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../../../common/auth/auth.decorators.js';
-import { AppError } from '../../../common/errors/app-error.js';
+import { parseIdempotencyKey } from '../../../infra/idempotency/idempotency.service.js';
 import { Role } from '../../../generated/prisma/enums.js';
-import {
-  createSaleSchema,
-  idempotencyKeySchema,
-  scanQuerySchema,
-  type CreateSale,
-} from './pos.schemas.js';
+import { createSaleSchema, scanQuerySchema, type CreateSale } from './pos.schemas.js';
 import { PosService } from './pos.service.js';
 
 @ApiTags('admin: POS')
@@ -39,14 +34,6 @@ export class PosController {
     @Body({ schema: createSaleSchema }) body: CreateSale,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    const key = idempotencyKeySchema.safeParse(idempotencyKey);
-    if (!key.success) {
-      throw new AppError(
-        'VALIDATION_ERROR',
-        'Idempotency-Key: use 8–64 letters, numbers, - or _',
-        400,
-      );
-    }
-    return this.pos.createSale(cashierId, body, key.data);
+    return this.pos.createSale(cashierId, body, parseIdempotencyKey(idempotencyKey));
   }
 }

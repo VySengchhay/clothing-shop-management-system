@@ -32,13 +32,6 @@ export const createSaleSchema = z
   });
 export type CreateSale = z.infer<typeof createSaleSchema>;
 
-/** Optional header against double sales when the cashier clicks twice or the network retries. */
-export const idempotencyKeySchema = z
-  .string()
-  .trim()
-  .regex(/^[\w-]{8,64}$/, 'use 8–64 letters, numbers, - or _')
-  .optional();
-
 export const scanQuerySchema = z.object({
   /** A barcode or SKU, exactly as scanned or typed. */
   code: z.string().trim().min(1).max(64),

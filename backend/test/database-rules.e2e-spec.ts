@@ -1,4 +1,4 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { createPgAdapter } from '../src/infra/prisma/pg-adapter.js';
 import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 
 /**
@@ -7,7 +7,7 @@ import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
  */
 describe('Database business rules (e2e)', () => {
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+    adapter: createPgAdapter(process.env.DATABASE_URL!),
   });
   const rollback = new Error('rollback');
 
@@ -46,6 +46,18 @@ describe('Database business rules (e2e)', () => {
       },
     });
   }
+
+  it("times written by Prisma agree with the database's now(), whatever the server time zone", async () => {
+    await inRolledBackTx(async (tx) => {
+      const category = await tx.category.create({
+        data: { name: 'tz', slug: `tz-${crypto.randomUUID()}` },
+      });
+      const [row] = await tx.$queryRaw<{ diff: number }[]>`
+        SELECT abs(extract(epoch FROM (created_at - now())))::int AS diff
+          FROM categories WHERE id = ${category.id}::uuid`;
+      expect(row!.diff).toBeLessThan(5);
+    });
+  });
 
   it('rejects a product price of 0 or less (rule 01, TC09)', async () => {
     await inRolledBackTx(async (tx) => {

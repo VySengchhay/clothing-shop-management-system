@@ -32,6 +32,11 @@ export const envSchema = z.object({
   /** The shop's time zone: order numbers (ORD-YYYYMMDD-…) and daily reports use the local day. */
   SHOP_TIMEZONE: z.string().default('Asia/Phnom_Penh'),
 
+  /** Minutes an online order holds its items while the customer pays (default 15). */
+  CHECKOUT_HOLD_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+  /** Unpaid online orders one customer may have at the same time (stops hoarding stock). */
+  MAX_PENDING_ORDERS_PER_CUSTOMER: z.coerce.number().int().min(1).max(10).default(2),
+
   SWAGGER_ENABLED: bool.default(true),
   LOG_JSON: bool.default(false),
 

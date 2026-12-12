@@ -211,7 +211,8 @@ Phone numbers are accepted in any format (`012 345 678`, `012-345-678`, `+855 12
 
 - **Prices are never sent**: the server reads them and computes `total = Σ quantity × price` (exact decimals).
 - **All or nothing**: if any line is short, nothing is sold (409 `INSUFFICIENT_STOCK` with `available`). Stock goes down in the same transaction.
-- Send header **`Idempotency-Key: <new random id per sale>`**: a double click or retry returns the same sale instead of selling twice (409 `SALE_IN_PROGRESS` while the first is still saving).
+- Send header **`Idempotency-Key: <new random id per sale>`**: a double click or retry returns the same sale instead of selling twice (409 `REQUEST_IN_PROGRESS` while the first is still saving).
+- Units held by online customers who are paying are not sold at the counter.
 - A counter sale is paid and handed over at once: status `PICKED_UP`.
 - `newCustomer` with a phone that already exists uses that customer.
 - Errors: 400 `CASH_NOT_ENOUGH`, 409 `ITEM_NOT_AVAILABLE`, 409 `INSUFFICIENT_STOCK`.
@@ -223,6 +224,26 @@ Phone numbers are accepted in any format (`012 345 678`, `012-345-678`, `+855 12
 |---|---|
 | `GET /admin/orders?channel=POS\|ONLINE&status=&customerId=&from=&to=&search=` | `search`: order number, pickup code, customer name or phone |
 | `GET /admin/orders/:id` | Items (prices as sold), payments (with change), customer, cashier, timestamps |
+
+### Cart & checkout (signed-in shopper)
+
+Before login the frontend keeps a guest cart in the browser; after login it sends it to `POST /me/cart/merge`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /me/cart` | `{ items: [{ variantId, productName, slug, size, color, image, quantity, unitPrice, lineTotal, available, status }], itemCount, subtotal, canCheckout }` |
+| `PUT /me/cart/items/:variantId` | `{ quantity }` (1–20; 0 removes) |
+| `DELETE /me/cart/items/:variantId` · `DELETE /me/cart` | Remove a line · empty the cart |
+| `POST /me/cart/merge` | `{ items: [{ variantId, quantity }] }` — adds to the account cart (max 20 per line, unknown items skipped) |
+| `POST /me/checkout` | `{ phone?, note? }` + header `Idempotency-Key` → order `PENDING_PAYMENT` with `expiresAt` (15 min) |
+| `GET /me/orders` · `GET /me/orders/:id` | My orders (others' orders are 404) |
+| `POST /me/orders/:id/cancel` | Cancel an unpaid order (paid → 409 `ORDER_CANNOT_BE_CANCELLED`) |
+
+Line `status`: `OK`, `NOT_ENOUGH_STOCK` (see `available`), `UNAVAILABLE` (not sold any more / sold out). Checkout is allowed only when `canCheckout` is true.
+
+**Holds:** checkout buys the whole cart and holds its items for `CHECKOUT_HOLD_MINUTES` (15). Held units are not available to anyone else — other shoppers, the store page (`available`), or the counter (POS). Real stock goes down only when the payment arrives. After 15 minutes without payment the order shows `EXPIRED` and the units are free again. Cancelling frees them at once.
+
+Checkout errors: 400 `CART_EMPTY`, 400 `PHONE_REQUIRED` (first order: send `phone`), 409 `PHONE_IN_USE`, 409 `INSUFFICIENT_STOCK`, 409 `ITEM_NOT_AVAILABLE`, 409 `TOO_MANY_PENDING_ORDERS` (max 2 unpaid orders).
 
 ### Database errors
 

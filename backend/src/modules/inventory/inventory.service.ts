@@ -7,6 +7,7 @@ import { StockMovementType } from '../../generated/prisma/enums.js';
 import { CatalogCacheService } from '../../infra/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Adjust, LowStockQuery, MovementsQuery, StockIn } from './inventory.schemas.js';
+import { heldQuantities } from './stock-holds.js';
 
 export interface MovementInput {
   variantId: string;
@@ -90,6 +91,46 @@ export class InventoryService {
       },
     });
     return { variantId: input.variantId, stockBefore: stockAfter - input.delta, stockAfter };
+  }
+
+  /**
+   * Locks the variants' rows (in a fixed order, so concurrent sales never deadlock) and checks that
+   * every line fits in what is AVAILABLE: stock minus units held by other customers' unpaid online
+   * orders. Used by POS sales and online checkout. Throws INSUFFICIENT_STOCK for the first short line.
+   * While the locks are held, nobody else can sell or hold these variants.
+   */
+  async lockAndCheckAvailable(
+    tx: Prisma.TransactionClient,
+    lines: { variantId: string; quantity: number }[],
+    options: { excludeOrderId?: string } = {},
+  ): Promise<Map<string, number>> {
+    const ids = [...new Set(lines.map((line) => line.variantId))].sort();
+    const rows = await tx.$queryRaw<{ id: string; sku: string; stock_quantity: number }[]>`
+      SELECT id, sku, stock_quantity FROM product_variants
+       WHERE id = ANY(${ids}::uuid[])
+       ORDER BY id
+         FOR UPDATE`;
+    const held = await heldQuantities(tx, ids, options.excludeOrderId);
+
+    const available = new Map<string, number>();
+    for (const row of rows) {
+      available.set(row.id, Math.max(0, row.stock_quantity - (held.get(row.id) ?? 0)));
+    }
+    for (const line of lines) {
+      const row = rows.find((r) => r.id === line.variantId);
+      if (!row) throw variantNotFound(line.variantId);
+      const free = available.get(row.id)!;
+      if (line.quantity > free) {
+        // TC06 — also when the rest is held by customers who are paying right now.
+        throw new AppError(
+          'INSUFFICIENT_STOCK',
+          free === 0 ? `${row.sku} is sold out.` : `Only ${free} left in stock for ${row.sku}.`,
+          HttpStatus.CONFLICT,
+          { variantId: row.id, sku: row.sku, available: free, requested: line.quantity },
+        );
+      }
+    }
+    return available;
   }
 
   /** Goods received. All lines succeed or none do. */

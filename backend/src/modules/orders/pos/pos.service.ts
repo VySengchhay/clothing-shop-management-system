@@ -1,5 +1,4 @@
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { Redis } from 'ioredis';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppError } from '../../../common/errors/app-error.js';
 import { money, toDecimal } from '../../../common/money.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
@@ -12,7 +11,7 @@ import {
 } from '../../../generated/prisma/enums.js';
 import { CatalogCacheService } from '../../../infra/cache/catalog-cache.service.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { REDIS } from '../../../infra/redis/redis.module.js';
+import { IdempotencyService } from '../../../infra/idempotency/idempotency.service.js';
 import { AuditService } from '../../audit/audit.service.js';
 import { InventoryService } from '../../inventory/inventory.service.js';
 import { mergeLines, priceLines } from '../order-lines.js';
@@ -24,9 +23,6 @@ import {
 } from '../order-mappers.js';
 import { OrderNumberService } from '../order-number.service.js';
 import type { CreateSale } from './pos.schemas.js';
-
-const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
-const IN_PROGRESS = 'in-progress';
 
 /**
  * Counter sale (system analysis, process 4.0):
@@ -45,36 +41,19 @@ export class PosService {
     private readonly orderNumbers: OrderNumberService,
     private readonly cache: CatalogCacheService,
     private readonly audit: AuditService,
-    @Inject(REDIS) private readonly redis: Redis,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
+  /** Same Idempotency-Key again (double click, retry) → the same sale, never a second one. */
   async createSale(
     cashierId: string,
     input: CreateSale,
     idempotencyKey?: string,
   ): Promise<OrderDetail> {
-    if (!idempotencyKey) return this.sell(cashierId, input);
-
-    // Same key again (double click, retry) → the same sale, never a second one.
-    const key = `pos:sale:${cashierId}:${idempotencyKey}`;
-    const claimed = await this.redis.set(key, IN_PROGRESS, 'EX', IDEMPOTENCY_TTL_SECONDS, 'NX');
-    if (claimed !== 'OK') {
-      const existing = await this.redis.get(key);
-      if (existing && existing !== IN_PROGRESS) return this.getSale(existing);
-      throw new AppError(
-        'SALE_IN_PROGRESS',
-        'This sale is already being saved. Please wait a moment.',
-        HttpStatus.CONFLICT,
-      );
-    }
-    try {
-      const sale = await this.sell(cashierId, input);
-      await this.redis.set(key, sale.id, 'EX', IDEMPOTENCY_TTL_SECONDS);
-      return sale;
-    } catch (error) {
-      await this.redis.del(key); // a failed sale may be retried with the same key
-      throw error;
-    }
+    const orderId = await this.idempotency.run(`pos-sale:${cashierId}`, idempotencyKey, () =>
+      this.sell(cashierId, input),
+    );
+    return this.getSale(orderId);
   }
 
   /** Scanner / quick entry: exact barcode or SKU → the item with price and stock. */
@@ -117,11 +96,13 @@ export class PosService {
     };
   }
 
-  private async sell(cashierId: string, input: CreateSale): Promise<OrderDetail> {
+  private async sell(cashierId: string, input: CreateSale): Promise<string> {
     const lines = mergeLines(input.items);
     const cashReceived = toDecimal(input.payment.cashReceived);
 
     const orderId = await this.prisma.$transaction(async (tx) => {
+      // Never sell what online customers are paying for right now.
+      await this.inventory.lockAndCheckAvailable(tx, lines);
       const priced = await priceLines(tx, lines);
       const total = sumLines(priced);
 
@@ -203,7 +184,7 @@ export class PosService {
     });
 
     await this.cache.invalidate();
-    return this.getSale(orderId);
+    return orderId;
   }
 
   private async resolveCustomer(
