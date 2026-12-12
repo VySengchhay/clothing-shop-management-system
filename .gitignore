@@ -9,6 +9,7 @@ build/
 .nitro/
 .cache/
 coverage/
+*.tsbuildinfo
 
 # Environment files (never commit secrets)
 .env
