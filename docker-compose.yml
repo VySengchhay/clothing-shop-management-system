@@ -85,6 +85,8 @@ services:
       context: ./backend
       target: dev
     restart: unless-stopped
+    # Re-installs packages automatically when package-lock.json changes (see the script).
+    command: ['sh', 'docker/dev-entrypoint.sh']
     env_file: ./backend/.env
     environment:
       # Inside Docker the services are reached by their compose names, not localhost.

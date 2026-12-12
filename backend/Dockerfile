@@ -30,8 +30,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 FROM deps AS dev
 ENV NODE_ENV=development
 EXPOSE 4000
-# The source is bind-mounted over /app, so regenerate the Prisma client on start.
-CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]
+# Installs new packages when package-lock.json changed, generates the Prisma client, starts Nest.
+CMD ["sh", "docker/dev-entrypoint.sh"]
 
 # ─── build ──────────────────────────────────────────────────
 FROM deps AS build
