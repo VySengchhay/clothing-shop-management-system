@@ -40,7 +40,7 @@ nvm use                                   # Node 22 (.nvmrc)
 docker compose up -d                      # api + postgres + redis + storage (S3)
 docker compose exec api npx prisma migrate deploy
 docker compose exec api npm run db:seed   # first admin + sample products
-docker compose exec api npm run db:seed:demo   # optional: 100 more demo products (never in production)
+docker compose exec api npm run db:seed:demo   # optional demo data: 100 products with pictures + a month of sales (never in production)
 ```
 
 - API: http://localhost:4000/api/v1 · Swagger: http://localhost:4000/docs

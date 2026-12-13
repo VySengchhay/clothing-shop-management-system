@@ -237,7 +237,7 @@ const FAMILIES: Family[] = [
 ];
 
 /** Small deterministic random generator (mulberry32): same catalogue on every run. */
-function random(seed: number): () => number {
+export function random(seed: number): () => number {
   let state = seed;
   return () => {
     state |= 0;
