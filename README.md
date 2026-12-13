@@ -69,7 +69,8 @@ More in [backend/README.md](backend/README.md).
 | 14. Rate limits (Redis), audit log viewer + order history, Swagger polish | ✅ |
 | 15. GitHub Actions CI (types, lint, unit + e2e on Postgres/Redis, migration drift, Docker image boot), Dependabot | ✅ |
 | 16. Production: one-VM stack (API + PostgreSQL + Redis + daily S3 backups), images published by CI, deploy/rollback/restore scripts, GCP runbook | ✅ |
-| Next | Frontend (Nuxt 4 + Nuxt UI) |
+| F1. Frontend foundation: design A, store + staff layouts, API client with automatic token refresh, Google/Telegram sign-in, home page, CI | ✅ |
+| F2–F7 | Store pages, bag + Bakong checkout, staff orders + POS, products + stock, reports, deployment |
 
 ## Domains
 

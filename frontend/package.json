@@ -1,0 +1,39 @@
+{
+  "name": "clothing-shop-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "lint": "oxlint app/ server/",
+    "format": "prettier --write \"app/**/*.{ts,vue,css}\" \"server/**/*.ts\" nuxt.config.ts",
+    "format:check": "prettier --check \"app/**/*.{ts,vue,css}\" \"server/**/*.ts\" nuxt.config.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nuxt/ui": "^4.13.2",
+    "@pinia/nuxt": "^1.0.3",
+    "nuxt": "^4.7.1",
+    "pinia": "^4.1.0",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.166",
+    "@iconify-json/simple-icons": "^1.2.107",
+    "@types/qrcode": "^1.5.6",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
+  }
+}

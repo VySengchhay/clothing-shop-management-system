@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/*
+ * Design A · Gallery — black and white, photos first.
+ * Archivo (with its width axis: narrow for big category names), square corners, pure black.
+ */
+@theme {
+  --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #ffffff;
+  --color-ink: #000000;
+  --color-muted: #6b6b6b;
+  --color-line: #e4e4e4;
+  --color-photo: #ececea;
+  --color-alert: #b3261e;
+}
+
+:root {
+  --ui-radius: 0rem;
+  --ui-primary: #000000;
+  --ui-bg: #ffffff;
+  --ui-text: #000000;
+  --ui-text-muted: #6b6b6b;
+  --ui-border: #e4e4e4;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Narrow, heavy display type: category names, prices, page titles */
+.display {
+  font-variation-settings: 'wdth' 62;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+.wordmark {
+  font-variation-settings: 'wdth' 75;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -20,8 +20,30 @@ interface Family {
   sizes: string[];
   colors: string[];
   price: [number, number];
-  describe: (style: string, material: string) => string;
+  describe: (style: string, material: string | null) => string;
 }
+
+/** " in soft cotton", or nothing when the style already says the fabric */
+const inFabric = (material: string | null, adjective = '') =>
+  material ? ` in ${adjective ? `${adjective} ` : ''}${material.toLowerCase()}` : '';
+
+/** Descriptions start with a capital letter: "Corduroy jacket, good for the rainy season." */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const FABRICS = [
+  'Corduroy',
+  'Denim',
+  'Linen',
+  'Satin',
+  'Knit',
+  'Flannel',
+  'Chambray',
+  'Seersucker',
+  'Poplin',
+  'Oxford',
+  'Twill',
+  'Nylon',
+];
 
 const ADULT = ['S', 'M', 'L', 'XL'];
 const WOMEN = ['XS', 'S', 'M', 'L'];
@@ -54,7 +76,8 @@ const FAMILIES: Family[] = [
     sizes: ADULT,
     colors: ['Black', 'White', 'Navy', 'Grey', 'Olive', 'Sand'],
     price: [6, 15],
-    describe: (s, m) => `${s} tee in soft ${m.toLowerCase()}, cut for everyday wear in the heat.`,
+    describe: (s, m) =>
+      `${s.toLowerCase()} tee${inFabric(m, 'soft')}, cut for everyday wear in the heat.`,
   },
   {
     category: 'men-shirts',
@@ -79,7 +102,7 @@ const FAMILIES: Family[] = [
     sizes: ['M', 'L', 'XL', 'XXL'],
     colors: ['White', 'Light Blue', 'Navy', 'Khaki', 'Black'],
     price: [15, 30],
-    describe: (s, m) => `${s.toLowerCase()} shirt in ${m.toLowerCase()}, easy to dress up or down.`,
+    describe: (s, m) => `${s.toLowerCase()} shirt${inFabric(m)}, easy to dress up or down.`,
   },
   {
     category: 'men-jeans',
@@ -102,7 +125,7 @@ const FAMILIES: Family[] = [
     sizes: WAIST,
     colors: ['Indigo', 'Black', 'Light Wash', 'Grey'],
     price: [20, 40],
-    describe: (s, m) => `${s.toLowerCase()} fit ${m.toLowerCase()} jeans with five pockets.`,
+    describe: (s, m) => `${s.toLowerCase()} fit jeans${inFabric(m)}, five pockets.`,
   },
   {
     category: 'women-tops',
@@ -131,7 +154,7 @@ const FAMILIES: Family[] = [
     sizes: WOMEN,
     colors: ['White', 'Black', 'Rose', 'Sage', 'Butter', 'Sky'],
     price: [9, 25],
-    describe: (s, m) => `${s.toLowerCase()} top in light ${m.toLowerCase()}.`,
+    describe: (s, m) => `${s.toLowerCase()} top${inFabric(m, 'light')}.`,
   },
   {
     category: 'dresses',
@@ -160,7 +183,7 @@ const FAMILIES: Family[] = [
     sizes: ['S', 'M', 'L'],
     colors: ['Rose', 'Blue', 'Black', 'Cream', 'Green'],
     price: [18, 45],
-    describe: (s, m) => `${s.toLowerCase()} dress in ${m.toLowerCase()}, light and comfortable.`,
+    describe: (s, m) => `${s.toLowerCase()} dress${inFabric(m)}, light and comfortable.`,
   },
   {
     category: 'women-jeans',
@@ -183,7 +206,7 @@ const FAMILIES: Family[] = [
     sizes: ['24', '26', '28', '30', '32'],
     colors: ['Indigo', 'Light Wash', 'Black', 'Ecru'],
     price: [20, 38],
-    describe: (s, m) => `${s.toLowerCase()} jeans in ${m.toLowerCase()} that holds its shape.`,
+    describe: (s, m) => `${s.toLowerCase()} jeans${inFabric(m)} that holds its shape.`,
   },
   {
     category: 'kids',
@@ -208,7 +231,7 @@ const FAMILIES: Family[] = [
     sizes: KIDS,
     colors: ['Yellow', 'Blue', 'Pink', 'Green', 'Red'],
     price: [5, 15],
-    describe: (s, m) => `Kids ${s.toLowerCase()} in ${m.toLowerCase()}, made for running around.`,
+    describe: (s, m) => `Kids ${s.toLowerCase()}${inFabric(m)}, made for running around.`,
   },
   {
     category: 'jackets',
@@ -231,8 +254,7 @@ const FAMILIES: Family[] = [
     sizes: ['M', 'L', 'XL', 'XXL'],
     colors: ['Black', 'Olive', 'Navy', 'Stone'],
     price: [25, 65],
-    describe: (s, m) =>
-      `${s.toLowerCase()} jacket in ${m.toLowerCase()}, good for the rainy season.`,
+    describe: (s, m) => `${s.toLowerCase()} jacket${inFabric(m)}, good for the rainy season.`,
   },
 ];
 
@@ -294,7 +316,10 @@ export async function seedDemoCatalog(prisma: PrismaClient): Promise<void> {
 
     for (let i = 0; i < family.count; i++) {
       const style = family.styles[i]!;
-      const material = family.materials[i % family.materials.length]!;
+      // A style that already names its fabric ("Corduroy", "Denim Trucker", "Linen Shirt")
+      // keeps it, so a description never says "corduroy jacket in denim".
+      const named = FABRICS.find((fabric) => style.toLowerCase().includes(fabric.toLowerCase()));
+      const material = named ? null : family.materials[i % family.materials.length]!;
       const name = family.noun ? `${style} ${family.noun}` : `Kids ${style}`;
       const slug = slugify(name);
       const code = `${family.code}-${String(i + 1).padStart(3, '0')}`;
@@ -319,7 +344,7 @@ export async function seedDemoCatalog(prisma: PrismaClient): Promise<void> {
           data: {
             name,
             slug,
-            description: family.describe(style, material),
+            description: sentence(family.describe(style, material)),
             categoryId,
             basePrice: new Prisma.Decimal(basePrice),
             isActive,
