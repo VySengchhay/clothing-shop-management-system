@@ -297,7 +297,22 @@ describe('Catalog: categories, products, variants (e2e)', () => {
       }).expect(201);
       const res = await api().get(`/api/v1/store/products/${created.body.data.slug}`).expect(200);
       expect(res.body.data.variants[0]).toMatchObject({ inStock: true, available: 10 });
-      expect(JSON.stringify(res.body)).not.toContain('500');
+      // Look at every value, not the raw text: an id or timestamp may contain the digits "500".
+      const values: unknown[] = [];
+      const keys: string[] = [];
+      const walk = (node: unknown): void => {
+        if (Array.isArray(node)) node.forEach(walk);
+        else if (node && typeof node === 'object') {
+          for (const [key, value] of Object.entries(node)) {
+            keys.push(key);
+            walk(value);
+          }
+        } else values.push(node);
+      };
+      walk(res.body);
+      expect(values).not.toContain(500);
+      expect(values).not.toContain('500');
+      expect(keys).not.toContain('stockQuantity');
     });
   });
 

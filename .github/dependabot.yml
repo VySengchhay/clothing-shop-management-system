@@ -9,7 +9,15 @@ updates:
       time: '09:00'
       timezone: Asia/Phnom_Penh
     open-pull-requests-limit: 5
+    ignore:
+      # Types must match the Node version we run (22, see .nvmrc), not the newest Node.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+    # A package goes into the first group that matches.
     groups:
+      # vitest and its plugins require the exact same version: always one PR.
+      vitest:
+        patterns: ['vitest', '@vitest/*']
       # Minor and patch updates together: one PR to review.
       backend-minor:
         update-types: [minor, patch]
