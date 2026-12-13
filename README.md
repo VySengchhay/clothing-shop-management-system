@@ -43,6 +43,8 @@ docker compose exec api npm run db:seed   # first admin + sample products
 docker compose exec api npm run db:seed:demo   # optional demo data: 100 products with pictures + a month of sales (never in production)
 ```
 
+**Look inside the database** (DBeaver, TablePlus, psql): host `localhost`, port **5433**, database `clothing_shop`, user `shop`, password `shop_dev_password`. Port 5433 avoids a clash with any other PostgreSQL on your computer; inside Docker the API still uses 5432.
+
 - API: http://localhost:4000/api/v1 · Swagger: http://localhost:4000/docs
 - Health: http://localhost:4000/health · Readiness: http://localhost:4000/ready
 

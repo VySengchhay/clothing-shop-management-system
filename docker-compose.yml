@@ -16,7 +16,10 @@ services:
       POSTGRES_PASSWORD: shop_dev_password
       POSTGRES_DB: clothing_shop
     ports:
-      - '5432:5432'
+      # On your Mac: localhost:5433 (DBeaver, psql). 5433, not 5432, so it never clashes with
+      # another PostgreSQL installed on the Mac. Change with POSTGRES_PORT=... in a root .env.
+      # Inside Docker the API still uses postgres:5432.
+      - '${POSTGRES_PORT:-5433}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
