@@ -1,11 +1,11 @@
 name: Backend CI
 
+# Runs on every push and pull request (not only backend changes): the "Protect main"
+# ruleset requires these checks on every commit of main, docs-only commits included.
 on:
   push:
     branches: [main, develop]
-    paths: ['backend/**', '.github/workflows/backend-ci.yml']
   pull_request:
-    paths: ['backend/**', '.github/workflows/backend-ci.yml']
   workflow_dispatch:
 
 # A newer push to the same branch cancels the older run.
