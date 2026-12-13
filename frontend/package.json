@@ -12,9 +12,9 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
-    "lint": "oxlint app/ server/",
-    "format": "prettier --write \"app/**/*.{ts,vue,css}\" \"server/**/*.ts\" nuxt.config.ts",
-    "format:check": "prettier --check \"app/**/*.{ts,vue,css}\" \"server/**/*.ts\" nuxt.config.ts",
+    "lint": "oxlint app/",
+    "format": "prettier --write \"app/**/*.{ts,vue,css}\" nuxt.config.ts",
+    "format:check": "prettier --check \"app/**/*.{ts,vue,css}\" nuxt.config.ts",
     "test": "vitest run"
   },
   "dependencies": {
