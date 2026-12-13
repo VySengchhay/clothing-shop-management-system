@@ -19,9 +19,31 @@ describe('validateEnv', () => {
     });
   });
 
-  it('refuses mock payments in production', () => {
-    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
+  it('production needs HTTPS, secure cookies, no localhost, live payments; Swagger off', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      APP_URL: 'https://api.vysengchhay.shop',
+      FRONTEND_URL: 'https://vysengchhay.shop',
+      CORS_ORIGINS: 'https://vysengchhay.shop',
+      COOKIE_SECURE: 'true',
+      BAKONG_MODE: 'live',
+      BAKONG_ACCOUNT_ID: 'shop@aclb',
+      BAKONG_API_TOKEN: 'token',
+    };
+    const env = validateEnv(prod);
+    expect(env.SWAGGER_ENABLED).toBe(false);
+    expect(validateEnv({ ...prod, SWAGGER_ENABLED: 'true' }).SWAGGER_ENABLED).toBe(true);
+
+    expect(() => validateEnv({ ...prod, BAKONG_MODE: 'mock' })).toThrow(
       /mock.*not allowed in production/,
+    );
+    expect(() => validateEnv({ ...prod, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => validateEnv({ ...prod, APP_URL: 'http://api.vysengchhay.shop' })).toThrow(
+      /APP_URL/,
+    );
+    expect(() => validateEnv({ ...prod, CORS_ORIGINS: 'http://localhost:3000' })).toThrow(
+      /CORS_ORIGINS/,
     );
   });
 
@@ -45,5 +67,13 @@ describe('validateEnv', () => {
       /BAKONG_ACCOUNT_ID/,
     );
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'short' })).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('treats KEY= (empty) as not set', () => {
+    const env = validateEnv({ ...base, TELEGRAM_BOT_TOKEN: '', S3_BUCKET: ' ', SHOP_NAME: '' });
+    expect(env.TELEGRAM_BOT_TOKEN).toBeUndefined();
+    expect(env.S3_BUCKET).toBeUndefined();
+    expect(env.SHOP_NAME).toBe('Clothing Shop');
+    expect(() => validateEnv({ ...base, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
   });
 });

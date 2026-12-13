@@ -12,13 +12,14 @@ Full-stack system for a single clothing shop: an **online store** (customers bro
 | Auth | Google (OAuth2 + OpenID Connect), Telegram Login — no passwords |
 | Payment | Bakong KHQR (mock mode for development), Cash (POS) |
 | Frontend | Nuxt 4, Tailwind CSS v4, Nuxt UI, Pinia |
-| Infra | Docker Compose (dev), Google Cloud VM + Load Balancer (prod) |
+| Infra | Docker Compose (dev); one Google Cloud VM + HTTPS load balancer (prod), images from GitHub Container Registry |
 
 ## Repository layout
 
 ```
 backend/    NestJS API
 frontend/   Nuxt 4 store + admin + POS
+deploy/     Production on the VM: docker-compose.yml, deploy.sh, restore.sh, daily backups
 docs/       Plans, API conventions, deployment notes
 ```
 
@@ -66,7 +67,8 @@ More in [backend/README.md](backend/README.md).
 | 13. Pickup flow, order issues, receipts, sales/top-product/inventory reports | ✅ |
 | 14. Rate limits (Redis), audit log viewer + order history, Swagger polish | ✅ |
 | 15. GitHub Actions CI (types, lint, unit + e2e on Postgres/Redis, migration drift, Docker image boot), Dependabot | ✅ |
-| 16 | Next (see docs/BACKEND_PLAN.md) |
+| 16. Production: one-VM stack (API + PostgreSQL + Redis + daily S3 backups), images published by CI, deploy/rollback/restore scripts, GCP runbook | ✅ |
+| Next | Frontend (Nuxt 4 + Nuxt UI) |
 
 ## Domains
 

@@ -37,3 +37,8 @@ Thumbs.db
 
 # Redis data files
 dump.rdb
+
+# Production files on the VM (deploy/)
+deploy/api.env
+deploy/backups/
+deploy/.deploy-history

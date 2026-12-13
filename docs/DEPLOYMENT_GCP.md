@@ -1,81 +1,298 @@
-# Deployment Notes (Google Cloud VM + Load Balancer)
+# Deployment: one Google Cloud VM behind the HTTPS load balancer
 
-These steps are done by the project owner. The code keeps every domain and secret in `.env` files.
+The project owner runs these steps. Every domain, password and key lives in two files **on the VM** (`deploy/.env`, `deploy/api.env`) — never in Git.
 
-## Domains
+```
+customer ── https://api.vysengchhay.shop ──▶ Google HTTPS load balancer (certificate, HTTP→HTTPS)
+                                                    │ :4000 (only Google's ranges may connect)
+                                     ┌──────────────▼──────────────── VM shop-api-1 (Singapore) ┐
+                                     │  api  (image from ghcr.io, built by CI after the tests)  │
+                                     │  postgres 16  ── data on the VM disk                     │
+                                     │  redis 7      ── payment jobs, cache, rate limits        │
+                                     │  backup       ── daily pg_dump → deploy/backups + S3     │
+                                     └───────────────────────────────────────────────────────────┘
+          photos: AWS S3 (private)      payments: Bakong API      disk: daily snapshot (7 days)
+```
 
 | Purpose | Domain |
 |---|---|
-| Store + admin | `vysengchhay.shop` (`www` redirects here) |
+| Store + admin (frontend, later) | `vysengchhay.shop` (`www` redirects here) |
 | API | `api.vysengchhay.shop` |
 
-## 1. Values to change for production
+**What it costs (rough — check the [Google Cloud pricing calculator](https://cloud.google.com/products/calculator)):** an `e2-small` VM with a 30 GB disk, plus the load balancer's forwarding rule, plus a few cents of S3 storage. The load balancer is the biggest fixed cost; there is no database bill because PostgreSQL runs on the VM.
 
-### backend/.env
+---
 
-| Variable | Local | Production |
+## 1. How a new version goes live
+
+1. Code is merged into `main`.
+2. GitHub Actions runs every test, deploys the stack in a throw-away machine (migrations, backup, restore), and — only if all of that passes — publishes two images:
+   `ghcr.io/vysengchhay/clothing-shop-api:sha-<commit>` (+ `:latest`) and `…/clothing-shop-api-migrate:…`.
+   The run summary shows the exact command for the VM.
+3. On the VM: `cd ~/clothing-shop-management-system/deploy && ./deploy.sh sha-<commit>`
+   (or `./deploy.sh` for the newest). It downloads the images, runs the migrations, restarts the API and checks `/ready`.
+4. **Roll back:** `./deploy.sh <older tag>` — every deploy is listed in `deploy/.deploy-history`. Only roll back to a version whose database migrations are compatible (normally the one just before).
+
+The API restarts for about 10–30 seconds during a deploy (one VM): deploy when the shop is quiet.
+
+---
+
+## 2. One-time setup
+
+Run the `gcloud` commands in **Cloud Shell** (the `>_` button in the Google Cloud console). Set these first:
+
+```bash
+PROJECT=your-project-id          # gcloud projects list
+REGION=asia-southeast1           # Singapore: closest to Cambodia
+ZONE=asia-southeast1-b
+gcloud config set project $PROJECT
+gcloud services enable compute.googleapis.com
+```
+
+### 2.1 The VM
+
+```bash
+gcloud compute instances create shop-api-1 \
+  --zone=$ZONE --machine-type=e2-small \
+  --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
+  --boot-disk-size=30GB --boot-disk-type=pd-balanced \
+  --tags=shop-api
+
+# Daily disk snapshot at 02:00 Phnom Penh (19:00 UTC), kept 7 days — a second safety net.
+gcloud compute resource-policies create snapshot-schedule shop-daily-snapshot \
+  --region=$REGION --daily-schedule --start-time=19:00 --max-retention-days=7
+gcloud compute disks add-resource-policies shop-api-1 --zone=$ZONE \
+  --resource-policies=shop-daily-snapshot
+```
+
+`e2-small` (2 GB memory) is enough for one shop: PostgreSQL, Redis and the API together use about 1–1.3 GB. If the shop grows, stop the VM and change it to `e2-medium` — nothing else changes.
+
+### 2.2 Firewall
+
+```bash
+# The load balancer and its health checks may reach the API port — nobody else.
+gcloud compute firewall-rules create shop-allow-lb \
+  --direction=INGRESS --action=ALLOW --rules=tcp:4000 \
+  --source-ranges=130.211.0.0/22,35.191.0.0/16 --target-tags=shop-api
+
+# SSH only through Google's IAP (the "SSH" button in the console uses it).
+gcloud compute firewall-rules create shop-allow-iap-ssh \
+  --direction=INGRESS --action=ALLOW --rules=tcp:22 \
+  --source-ranges=35.235.240.0/20 --target-tags=shop-api
+```
+
+Then, in **VPC network → Firewall**, delete or disable `default-allow-ssh` (SSH from the whole internet) if it exists. PostgreSQL and Redis have no port on the VM at all.
+
+### 2.3 Prepare the VM
+
+Open an SSH session (console → Compute Engine → VM instances → **SSH**, or `gcloud compute ssh shop-api-1 --zone=$ZONE --tunnel-through-iap`), then:
+
+```bash
+# Docker (official repository)
+sudo apt-get update && sudo apt-get install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo usermod -aG docker $USER   # then log out and SSH in again
+
+# 2 GB swap: protects against out-of-memory on a 2 GB VM
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# Security updates install themselves (Ubuntu default; check it is on)
+sudo apt-get install -y unattended-upgrades
+
+# The deploy files
+git clone https://github.com/VySengchhay/clothing-shop-management-system.git
+cd clothing-shop-management-system/deploy
+cp .env.example .env && cp api.env.example api.env && chmod 600 .env api.env
+```
+
+Fill in the two files (`nano .env`, `nano api.env`) — section 3 explains every value. Passwords: `openssl rand -hex 24`.
+
+### 2.4 Let the VM download the images
+
+The first time CI publishes (after the first merge to `main` with this setup), GitHub creates two packages under your account. Make them **public** — they contain only code, which is already public in this repository; no secrets:
+
+GitHub → your profile → **Packages** → `clothing-shop-api` → **Package settings** → **Change visibility** → Public. Same for `clothing-shop-api-migrate`.
+
+*(Prefer private? Create a personal access token with only `read:packages`, then on the VM: `echo <token> | docker login ghcr.io -u VySengchhay --password-stdin`.)*
+
+### 2.5 First deploy
+
+```bash
+cd ~/clothing-shop-management-system/deploy
+./deploy.sh
+# The first admin (SUPER_ADMIN_EMAIL in api.env). Sample products are NOT created in production.
+docker compose --profile release run --rm migrate npx prisma db seed
+curl -s localhost:4000/ready      # {"status":"ok",...}
+```
+
+### 2.6 The load balancer
+
+```bash
+# The VM joins an instance group; port 4000 gets the name "api".
+gcloud compute instance-groups unmanaged create shop-api-group --zone=$ZONE
+gcloud compute instance-groups unmanaged add-instances shop-api-group --zone=$ZONE --instances=shop-api-1
+gcloud compute instance-groups set-named-ports shop-api-group --zone=$ZONE --named-ports=api:4000
+
+# Health check on /ready (checks PostgreSQL + Redis; 503 while the API shuts down)
+gcloud compute health-checks create http shop-api-ready \
+  --port=4000 --request-path=/ready --check-interval=10s --timeout=5s \
+  --healthy-threshold=2 --unhealthy-threshold=3
+
+gcloud compute backend-services create shop-api-backend --global \
+  --load-balancing-scheme=EXTERNAL_MANAGED --protocol=HTTP --port-name=api \
+  --health-checks=shop-api-ready --timeout=60s --enable-logging
+gcloud compute backend-services add-backend shop-api-backend --global \
+  --instance-group=shop-api-group --instance-group-zone=$ZONE
+
+# HTTPS: a fixed IP, a Google-managed certificate, and the routing
+gcloud compute addresses create shop-lb-ip --global
+gcloud compute addresses describe shop-lb-ip --global --format='value(address)'   # ← note this IP
+gcloud compute ssl-certificates create shop-api-cert --global --domains=api.vysengchhay.shop
+gcloud compute url-maps create shop-lb --default-service=shop-api-backend
+gcloud compute target-https-proxies create shop-https-proxy --url-map=shop-lb --ssl-certificates=shop-api-cert
+gcloud compute forwarding-rules create shop-https --global --load-balancing-scheme=EXTERNAL_MANAGED \
+  --address=shop-lb-ip --target-https-proxy=shop-https-proxy --ports=443
+
+# http:// → https://
+gcloud compute url-maps import shop-http-redirect --global --source=/dev/stdin <<'EOF'
+name: shop-http-redirect
+defaultUrlRedirect:
+  httpsRedirect: true
+  redirectResponseCode: MOVED_PERMANENTLY_DEFAULT
+EOF
+gcloud compute target-http-proxies create shop-http-proxy --url-map=shop-http-redirect
+gcloud compute forwarding-rules create shop-http --global --load-balancing-scheme=EXTERNAL_MANAGED \
+  --address=shop-lb-ip --target-http-proxy=shop-http-proxy --ports=80
+```
+
+When the frontend is ready, it gets its own backend service, a host rule in `shop-lb` (`vysengchhay.shop`, `www`) and its own certificate added to the HTTPS proxy — the API keeps working meanwhile.
+
+### 2.7 Namecheap DNS
+
+Namecheap → Domain List → `vysengchhay.shop` → **Manage** → **Advanced DNS** → Add record:
+**A Record**, Host `api`, Value = the load balancer IP from 2.6, TTL Automatic.
+
+The certificate becomes active only after the DNS points to the load balancer (usually 15–60 minutes):
+
+```bash
+gcloud compute ssl-certificates describe shop-api-cert --global --format='value(managed.status)'   # ACTIVE
+curl -s https://api.vysengchhay.shop/ready
+```
+
+### 2.8 Services outside Google Cloud
+
+1. **Google sign-in** — Google Cloud Console → Google Auth Platform → your client: add the redirect URI `https://api.vysengchhay.shop/api/v1/auth/google/callback` (and, with the frontend, the origin `https://vysengchhay.shop`). Before real customers sign in: **Audience → Publish app** (in Testing mode only listed test users can log in).
+2. **Telegram sign-in** — @BotFather → `/setdomain` → `vysengchhay.shop` (works once the frontend is live).
+3. **AWS S3 — product photos** (region `ap-southeast-1`):
+   - A bucket, e.g. `vysengchhay-shop-media`, with **Block all public access ON** (the API hands out signed links).
+   - An IAM user `shop-api` allowed only `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `arn:aws:s3:::vysengchhay-shop-media/products/*` → its keys go into `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` in `api.env`.
+   - Optional, faster images: CloudFront in front of the bucket (Origin Access Control), `cdn.vysengchhay.shop`, then `S3_PUBLIC_BASE_URL=https://cdn.vysengchhay.shop`.
+4. **AWS S3 — database backups** (a separate bucket, so the API's keys can never read customer data dumps):
+   - Bucket `vysengchhay-shop-backups`, Block all public access ON, **Lifecycle rule**: delete objects under `postgres/` after 30 days.
+   - IAM user `shop-backup` allowed only `s3:PutObject` on `arn:aws:s3:::vysengchhay-shop-backups/postgres/*` (it cannot delete or read old backups — safe even if the VM is broken into). Its keys go into `BACKUP_AWS_ACCESS_KEY_ID` / `BACKUP_AWS_SECRET_ACCESS_KEY` in `deploy/.env`.
+   - To restore from S3 later you download with your own AWS account (console or CLI).
+5. **Bakong** — register at https://api-bakong.nbc.gov.kh with your Bakong account; put `BAKONG_ACCOUNT_ID`, `BAKONG_API_TOKEN` and `BAKONG_API_EMAIL` in `api.env` (`BAKONG_MODE=live`). Expired tokens are renewed by the API using the email. Check from the VM that the API answers: `curl -sI https://api-bakong.nbc.gov.kh | head -1` (it may refuse some foreign IPs; Singapore usually works — otherwise ask NBC).
+
+### 2.9 Monitoring (recommended)
+
+- **Uptime check:** Cloud Console → Monitoring → Uptime checks → Create: HTTPS, host `api.vysengchhay.shop`, path `/ready`, every 5 minutes, alert by email.
+- **Logs:** `docker compose logs -f api` on the VM. Lines are JSON with `severity`, `context` and `requestId` (the same id as the `X-Request-Id` header, the error response and the audit log).
+  To see them in **Cloud Logging** too: in `deploy/docker-compose.yml` change the `logging` driver of the shared `&logging` block to `gcplogs` (the VM's default service account may write logs), then `docker compose up -d`. Create a log alert on `backup: FAILED`.
+
+---
+
+## 3. The settings
+
+### deploy/.env (read by docker compose)
+
+| Variable | Value |
+|---|---|
+| `API_TAG` | Kept up to date by `deploy.sh` |
+| `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | `openssl rand -hex 24` each (letters/digits only) |
+| `BACKUP_TIME` | `03:00` (shop time) |
+| `KEEP_LOCAL_DAYS` | `7` — dumps kept on the VM |
+| `BACKUP_S3_BUCKET` + `BACKUP_AWS_*` | The backup bucket and the `shop-backup` keys (2.8 point 4) |
+
+`DATABASE_URL` and `REDIS_URL` are built from these passwords by `docker-compose.yml`.
+
+### deploy/api.env (the API)
+
+| Variable | Local development | Production |
 |---|---|---|
-| `NODE_ENV` | `development` | `production` |
-| `TRUST_PROXY_HOPS` | `0` | `1` |
+| `NODE_ENV` | `development` | `production` (set by docker-compose) |
+| `TRUST_PROXY_HOPS` | `0` | `1` — the real client IP, needed by rate limits and the audit log |
 | `LOG_JSON` | `false` | `true` |
-| `SWAGGER_ENABLED` | `true` | `false` |
+| `SWAGGER_ENABLED` | `true` | off in production unless set to `true` |
 | `APP_URL` | `http://localhost:4000` | `https://api.vysengchhay.shop` |
 | `FRONTEND_URL` | `http://localhost:3000` | `https://vysengchhay.shop` |
 | `CORS_ORIGINS` | `http://localhost:3000` | `https://vysengchhay.shop` |
 | `COOKIE_DOMAIN` | *(empty)* | `.vysengchhay.shop` |
 | `COOKIE_SECURE` | `false` | `true` |
+| `JWT_ACCESS_SECRET` | any 32+ chars | new `openssl rand -base64 48`, never the development one |
+| `GOOGLE_CLIENT_ID` / `_SECRET` | your OAuth client | same client (with the production redirect URI added) |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:4000/api/v1/auth/google/callback` | `https://api.vysengchhay.shop/api/v1/auth/google/callback` |
-| `JWT_ACCESS_SECRET` | any 32+ chars | new `openssl rand -base64 48`, never reuse the dev one |
-| `SHOP_NAME` / `SHOP_ADDRESS` / `SHOP_PHONE` | `Clothing Shop` / empty | your real shop details (printed on receipts) |
+| `TELEGRAM_BOT_TOKEN` / `_USERNAME` | from @BotFather | same |
+| `S3_*` | RustFS in Docker | `S3_BUCKET`, `S3_REGION=ap-southeast-1`, the `shop-api` keys; no `S3_ENDPOINT` |
 | `BAKONG_MODE` | `mock` | `live` (mock is refused in production) |
-| `BAKONG_ACCOUNT_ID` | *(empty)* | your Bakong account, e.g. `vysengchhay@aclb` |
+| `BAKONG_ACCOUNT_ID`, `BAKONG_API_TOKEN`, `BAKONG_API_EMAIL` | empty | from api-bakong.nbc.gov.kh |
 | `BAKONG_MERCHANT_NAME` | `Clothing Shop` | name shown in the bank app (max 25) |
-| `BAKONG_API_TOKEN` / `BAKONG_API_EMAIL` | *(empty)* | token from api-bakong.nbc.gov.kh and the email you registered (used to renew the token) |
-| `DATABASE_URL` | Docker postgres | Cloud SQL connection |
-| `REDIS_URL` | Docker redis | Memorystore address |
-| `S3_BUCKET` | `clothing-shop-dev` | your bucket, e.g. `vysengchhay-shop-media` |
-| `S3_REGION` | `us-east-1` | e.g. `ap-southeast-1` (Singapore, closest to Cambodia) |
-| `S3_ENDPOINT` | RustFS `http://storage:9000` | *(empty for AWS S3)* |
-| `S3_PRESIGN_ENDPOINT` | `http://localhost:9000` | *(empty)* |
-| `S3_FORCE_PATH_STYLE` | `true` | `false` |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | RustFS dev keys | IAM user keys (see below) |
-| `S3_PUBLIC_BASE_URL` | *(empty)* | optional CDN, e.g. `https://cdn.vysengchhay.shop` |
-| `JWT_*_SECRET` | dev values | long random secrets |
+| `SHOP_NAME` / `SHOP_ADDRESS` / `SHOP_PHONE` | defaults | your real shop details (receipts) |
+| `SUPER_ADMIN_EMAIL` / `_NAME` | your Google email | the owner's Google email (first admin) |
+| `RATE_LIMIT_PER_MINUTE` | `300` | `300` |
 
-### frontend/.env
+The API refuses to start in production with unsafe settings (http URLs, `COOKIE_SECURE=false`, localhost in `CORS_ORIGINS`, mock payments) and says which one is wrong: `docker compose logs api`.
+
+### frontend (later)
 
 | Variable | Local | Production |
 |---|---|---|
 | `NUXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | `https://api.vysengchhay.shop/api/v1` |
 | `NUXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://vysengchhay.shop` |
 
-## 2. Outside the code
+---
 
-1. **Namecheap DNS:** `A` records for `@`, `www`, `api` → GCP load balancer IP.
-2. **Google Cloud Console → Google Auth Platform:** client authorized origin `https://vysengchhay.shop`, redirect URI `https://api.vysengchhay.shop/api/v1/auth/google/callback`. Before real customers log in, go to **Audience → Publish app** (in Testing mode only listed test users can sign in).
-3. **@BotFather:** `/setdomain` → `vysengchhay.shop`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` on the VMs. The frontend widget's `data-auth-url` is `https://api.vysengchhay.shop/api/v1/auth/telegram/callback`.
-4. **Load balancer:** Google-managed SSL certificate for `vysengchhay.shop`, `www.vysengchhay.shop`, `api.vysengchhay.shop`. Route `api.*` to the API backend service and the rest to the web backend service.
-5. **AWS S3 for product photos:**
-   - Create a bucket in `ap-southeast-1`, keep **Block all public access ON** (the API hands out signed links).
-   - Create an IAM user (or role) with only `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/products/*`; put its keys in `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
-   - No bucket CORS needed: uploads go through the API, browsers only follow signed links.
-   - Optional, faster: CloudFront in front of the bucket (Origin Access Control) with `cdn.vysengchhay.shop`, then set `S3_PUBLIC_BASE_URL=https://cdn.vysengchhay.shop`. Image URLs then point straight at the CDN.
-6. **Bakong:** register at https://api-bakong.nbc.gov.kh, set `BAKONG_ACCOUNT_ID`, `BAKONG_API_TOKEN` and `BAKONG_API_EMAIL`, then `BAKONG_MODE=live`. The server renews an expired token by itself using the email. Check from the VM that `curl -I https://api-bakong.nbc.gov.kh` answers (the API may block some foreign IPs — if so, use a Singapore region or ask NBC).
+## 4. Backups and restore
 
-## 3. Infrastructure checklist
+| What | When | Where | Kept |
+|---|---|---|---|
+| Database dump (`pg_dump`) | daily, `BACKUP_TIME` | `deploy/backups/` on the VM | 7 days |
+| Same dump | right after | S3 backup bucket | 30 days (lifecycle rule) |
+| Whole VM disk snapshot | daily 02:00 | Google Cloud | 7 days |
 
-- **Database:** Cloud SQL for PostgreSQL 16 (automatic backups), not Postgres inside Docker.
-- **Redis:** Memorystore for Redis.
-- **API stays stateless** (JWT + Redis), so 2+ VMs can run behind the load balancer. BullMQ makes each job run once.
-- **Health check:** `GET /ready` on the API (checks PostgreSQL + Redis; answers 503 for 3 s after SIGTERM so the LB drains first), `GET /` on the web.
-- Set `TRUST_PROXY_HOPS=1` and `LOG_JSON=true` on the VMs.
-- The API trusts the proxy (`trust proxy`) so client IPs and HTTPS are correct.
-- **Migrations:** run `npx prisma migrate deploy` once per release, not on every VM start.
-- **Rate limits need the real client IP:** keep `TRUST_PROXY_HOPS=1` behind the GCP load balancer. With 0, every visitor looks like the load balancer and shares one limit; too high, and clients can fake their IP with `X-Forwarded-For`.
-- **Secrets:** Google Secret Manager or a protected `.env` on the VM. Never commit `.env`.
-- **Firewall:** VMs accept traffic only from Google load balancer ranges (`130.211.0.0/22`, `35.191.0.0/16`) plus SSH for admins.
-- Use `docker-compose.prod.yml` on each VM (api + web only).
+```bash
+cd ~/clothing-shop-management-system/deploy
+docker compose run --rm backup now                 # a backup right now (e.g. before a risky change)
+ls -lh backups/                                     # what is on the VM
+docker compose logs backup | tail                   # did last night's backup work?
+./restore.sh backups/clothing_shop_2026-12-13_0300.dump   # asks you to type RESTORE; makes a safety copy first
+```
 
-## 4. Local Telegram testing
+A backup in S3 only: download it with your AWS account into `deploy/backups/` (e.g. `scp` / upload in the SSH window), then `./restore.sh`.
+
+**Test a restore once a month** — a backup you have never restored is only a hope. CI already restores a fresh backup on every run, so the scripts themselves are tested.
+
+If the VM is lost: create a new VM from the latest disk snapshot (Compute Engine → Snapshots → Create instance), add it to `shop-api-group`, done. Or: a new VM (2.1–2.5) + `./restore.sh` with the newest dump from S3.
+
+---
+
+## 5. Security checklist
+
+- [ ] `deploy/.env` and `deploy/api.env` exist only on the VM, `chmod 600`, never committed (`.gitignore` covers them).
+- [ ] New secrets for production: `JWT_ACCESS_SECRET`, database and Redis passwords — never the development values.
+- [ ] Firewall: port 4000 only from `130.211.0.0/22` and `35.191.0.0/16`; SSH only through IAP; `default-allow-ssh` removed.
+- [ ] Both S3 buckets private (Block all public access); IAM users limited as in 2.8.
+- [ ] Google OAuth app published; only the production redirect URI and origin added.
+- [ ] `BAKONG_MODE=live`, `COOKIE_SECURE=true`, `TRUST_PROXY_HOPS=1`.
+- [ ] GitHub: the `Protect main` ruleset requires both CI checks.
+- [ ] Uptime check with email alerts; one restore tested.
+
+---
+
+## 6. Local Telegram testing
 
 Telegram login does not work on `localhost`. Use a tunnel (Cloudflare Tunnel or ngrok), e.g. `dev.vysengchhay.shop` → `localhost:3000`, and set the bot domain to it while testing.

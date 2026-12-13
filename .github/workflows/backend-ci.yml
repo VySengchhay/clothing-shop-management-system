@@ -100,34 +100,21 @@ jobs:
   docker:
     name: Docker image builds and starts
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: clothing_shop
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
+
+      - name: Check the deploy scripts
+        working-directory: deploy
+        run: shellcheck deploy.sh restore.sh backup/backup.sh
 
       - name: Build the migrate image
         uses: docker/build-push-action@v7
         with:
           context: backend
           target: migrate
-          tags: clothing-shop-api-migrate:ci
+          tags: ghcr.io/vysengchhay/clothing-shop-api-migrate:ci
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -137,30 +124,103 @@ jobs:
         with:
           context: backend
           target: runtime
-          tags: clothing-shop-api:ci
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: ghcr.io/vysengchhay/clothing-shop-api:ci
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Run migrations with the image
-        run: docker run --rm --network host -e DATABASE_URL clothing-shop-api-migrate:ci
-
-      - name: Start the API as in production and check /health and /ready
+      # The same files and script as on the VM, with throw-away values.
+      - name: Production settings for the test
+        working-directory: deploy
         run: |
-          docker run -d --name api --network host \
-            -e NODE_ENV=production -e APP_URL -e FRONTEND_URL -e CORS_ORIGINS \
-            -e DATABASE_URL -e REDIS_URL -e JWT_ACCESS_SECRET \
-            -e COOKIE_SECURE=true -e JOBS_ENABLED=false \
-            -e BAKONG_MODE=live -e BAKONG_ACCOUNT_ID=ci_check@test -e BAKONG_API_TOKEN=not-used \
-            clothing-shop-api:ci
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:4000/ready; then echo; break; fi
-            sleep 2
-          done
-          curl -fsS http://localhost:4000/health
-          echo
-          test "$(docker inspect -f '{{.State.Running}}' api)" = true
+          cat > .env <<ENV
+          API_TAG=ci
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          REDIS_PASSWORD=$(openssl rand -hex 24)
+          ENV
+          sed -e 's/^JWT_ACCESS_SECRET=$/JWT_ACCESS_SECRET=ci-only-secret-ci-only-secret-ci-only-secret/' \
+              -e 's/^BAKONG_ACCOUNT_ID=$/BAKONG_ACCOUNT_ID=ci_check@test/' \
+              -e 's/^BAKONG_API_TOKEN=$/BAKONG_API_TOKEN=not-used/' \
+              -e 's/^SUPER_ADMIN_EMAIL=$/SUPER_ADMIN_EMAIL=admin@example.test/' \
+              api.env.example > api.env
+          echo 'JOBS_ENABLED=false' >> api.env  # no calls to Bakong from CI
+          docker compose config --quiet
+
+      - name: Deploy with deploy.sh (migrations, API, /ready)
+        working-directory: deploy
+        run: SKIP_PULL=1 ./deploy.sh ci
+
+      - name: Seed the first admin
+        working-directory: deploy
+        run: docker compose --profile release run --rm migrate npx prisma db seed
+
+      - name: Backup, then restore it
+        working-directory: deploy
+        run: |
+          docker compose run --rm backup now
+          file=$(ls -t backups/clothing_shop_*.dump | head -n1)
+          echo "backup file: $file"
+          users() { docker compose exec -T postgres psql -U shop -d clothing_shop -tAc 'select count(*) from users'; }
+          before=$(users)
+          echo RESTORE | ./restore.sh "$file"
+          test "$(users)" = "$before"
+          curl -fsS http://127.0.0.1:4000/ready
+          # The daily timer computes the next run with busybox date.
+          docker compose run --rm --entrypoint sh backup -c 'date -d "$(date +%Y-%m-%d) 03:00" +%s'
 
       - name: API logs
         if: always()
-        run: docker logs api 2>&1 | tail -n 100 || true
+        working-directory: deploy
+        run: docker compose logs --tail 100 api migrate || true
+
+  # After the tests pass on main: publish the images the VM downloads (./deploy.sh).
+  publish:
+    name: Publish images
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Version tag
+        id: version
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the API image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          target: runtime
+          build-args: GIT_SHA=${{ github.sha }}
+          push: true
+          tags: |
+            ghcr.io/vysengchhay/clothing-shop-api:${{ steps.version.outputs.tag }}
+            ghcr.io/vysengchhay/clothing-shop-api:latest
+          cache-from: type=gha
+
+      - name: Publish the migrate image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          target: migrate
+          push: true
+          tags: |
+            ghcr.io/vysengchhay/clothing-shop-api-migrate:${{ steps.version.outputs.tag }}
+            ghcr.io/vysengchhay/clothing-shop-api-migrate:latest
+          cache-from: type=gha
+
+      - name: Summary
+        run: |
+          {
+            echo "### Published \`${{ steps.version.outputs.tag }}\`"
+            echo "On the VM: \`cd ~/clothing-shop-management-system/deploy && ./deploy.sh ${{ steps.version.outputs.tag }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

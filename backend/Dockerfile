@@ -2,7 +2,8 @@
 #
 # Targets
 #   dev      — hot reload, source mounted by docker compose
-#   migrate  — runs `prisma migrate deploy` (release step, once per deploy)
+#   migrate  — runs `prisma migrate deploy` (release step, once per deploy);
+#              also `npx prisma db seed` once, to create the first admin
 #   runtime  — small production image: node dist/main.js
 #
 # Build:  docker build -t clothing-shop-api --target runtime backend/
@@ -44,6 +45,8 @@ RUN npx prisma generate && npm run build
 FROM deps AS migrate
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+# The seed script uses the same database adapter as the app (UTC sessions).
+COPY src/infra/prisma/pg-adapter.ts ./src/infra/prisma/pg-adapter.ts
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 # ─── prod-deps: production dependencies only ────────────────
@@ -53,10 +56,15 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts
 
 # ─── runtime ────────────────────────────────────────────────
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.source="https://github.com/VySengchhay/clothing-shop-management-system" \
+      org.opencontainers.image.title="clothing-shop-api" \
+      org.opencontainers.image.revision="${GIT_SHA}"
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=4000 \
-    LOG_JSON=true
+    LOG_JSON=true \
+    GIT_SHA=${GIT_SHA}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*

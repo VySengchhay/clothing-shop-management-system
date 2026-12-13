@@ -153,19 +153,44 @@ function crossCheck(env: Env): string[] {
       problems.push('BAKONG_API_TOKEN or BAKONG_API_EMAIL: required when BAKONG_MODE=live');
     }
   }
-  if (env.NODE_ENV === 'production' && env.BAKONG_MODE === 'mock') {
-    problems.push('BAKONG_MODE: "mock" is not allowed in production (anyone could fake a payment)');
+  if (env.NODE_ENV === 'production') {
+    if (env.BAKONG_MODE === 'mock') {
+      problems.push(
+        'BAKONG_MODE: "mock" is not allowed in production (anyone could fake a payment)',
+      );
+    }
+    if (!env.COOKIE_SECURE) {
+      problems.push('COOKIE_SECURE: must be true in production (the login cookie needs HTTPS)');
+    }
+    for (const key of ['APP_URL', 'FRONTEND_URL'] as const) {
+      if (!env[key].startsWith('https://'))
+        problems.push(`${key}: must start with https:// in production`);
+    }
+    if (env.CORS_ORIGINS.some((origin) => /localhost|127\.0\.0\.1/.test(origin))) {
+      problems.push('CORS_ORIGINS: localhost is not allowed in production');
+    }
   }
   return problems;
 }
 
-export function validateEnv(raw: Record<string, unknown>): Env {
+export function validateEnv(input: Record<string, unknown>): Env {
+  // "KEY=" in an env file means "not set": optional settings fall back to their default,
+  // required ones are reported as missing.
+  const raw = Object.fromEntries(
+    Object.entries(input).filter(
+      ([, value]) => !(typeof value === 'string' && value.trim() === ''),
+    ),
+  );
   const result = envSchema.safeParse(raw);
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('\n');
     throw new Error(`Invalid environment variables:\n${problems}`);
+  }
+  // Swagger shows every endpoint: off in production unless asked for explicitly.
+  if (result.data.NODE_ENV === 'production' && raw.SWAGGER_ENABLED === undefined) {
+    result.data.SWAGGER_ENABLED = false;
   }
   const crossProblems = crossCheck(result.data);
   if (crossProblems.length > 0) {

@@ -1,0 +1,114 @@
+# Production on ONE Google Cloud VM, behind the HTTPS load balancer.
+# The API image comes from GitHub (built by CI after the tests pass); PostgreSQL and Redis
+# run next to it with their data on the VM's disk; a daily database backup goes to S3.
+#
+# On the VM, in this folder:   ./deploy.sh              (latest version from main)
+#                              ./deploy.sh sha-1a2b3c4  (a given version, e.g. to roll back)
+# Files next to this one (never committed):  .env  (passwords, version)   api.env  (app settings)
+# Full guide: docs/DEPLOYMENT_GCP.md
+
+name: clothing-shop
+
+x-database-url: &database-url postgresql://shop:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@postgres:5432/clothing_shop
+
+services:
+  api:
+    image: ghcr.io/vysengchhay/clothing-shop-api:${API_TAG:-latest}
+    restart: unless-stopped
+    env_file: ./api.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: *database-url
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in deploy/.env}@redis:6379
+    ports:
+      - '4000:4000' # the load balancer connects here (firewall: Google ranges only)
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    stop_grace_period: 20s # finish requests in flight; /ready answers 503 while draining
+    mem_limit: 768m
+    logging: &logging
+      driver: json-file
+      options: { max-size: '20m', max-file: '5' }
+
+  # Release step: ./deploy.sh runs it before starting the new API version.
+  migrate:
+    image: ghcr.io/vysengchhay/clothing-shop-api-migrate:${API_TAG:-latest}
+    profiles: ['release']
+    restart: 'no'
+    env_file: ./api.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: clothing_shop
+      TZ: UTC
+    # Sized for a 2 GB VM shared with the API and Redis. No port on the host: only the
+    # containers on this network can reach the database.
+    command: >-
+      postgres -c shared_buffers=256MB -c effective_cache_size=768MB -c max_connections=40
+      -c log_min_duration_statement=1000
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shop -d clothing_shop']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    # appendonly: payment jobs and idempotency keys survive a restart.
+    # noeviction: required by BullMQ (jobs must never be dropped to free memory).
+    command: >-
+      sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes
+      --maxmemory 192mb --maxmemory-policy noeviction'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Daily pg_dump at BACKUP_TIME (shop time) → ./backups (7 days) and S3 (if configured).
+  backup:
+    build: ./backup
+    image: clothing-shop-backup:local
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: shop
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: clothing_shop
+      TZ: Asia/Phnom_Penh
+      BACKUP_TIME: ${BACKUP_TIME:-03:00}
+      KEEP_LOCAL_DAYS: ${KEEP_LOCAL_DAYS:-7}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-ap-southeast-1}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:
