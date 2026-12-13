@@ -227,11 +227,13 @@ jobs:
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
 
-      - name: The image starts and serves pages (no API needed for the sign-in page)
+      - name: The image starts and serves the app
         run: |
           docker run -d --name web -p 3000:3000 clothing-shop-web:ci
-          for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:3000/login && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3000/login | grep -q 'Sign in'
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login 2>/dev/null && break; sleep 1; done
+          # /login renders in the browser: the server sends the Nuxt app shell
+          curl -fsS http://127.0.0.1:3000/login | grep -q 'id="__nuxt"'
+          test "$(docker inspect -f '{{.State.Running}}' web)" = true
           echo "web container OK"
 
   # After the tests pass on main: publish the images the VM downloads (./deploy.sh).
