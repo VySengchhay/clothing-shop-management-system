@@ -163,8 +163,14 @@ jobs:
           echo "backup file: $file"
           users() { docker compose exec -T postgres psql -U shop -d clothing_shop -tAc 'select count(*) from users'; }
           before=$(users)
+          # A change after the backup: the restore must take it away again,
+          # and the safety copy must not overwrite the file being restored.
+          docker compose exec -T postgres psql -U shop -d clothing_shop -c \
+            "insert into users (id, name, role, status, created_at, updated_at) values (gen_random_uuid(), 'after backup', 'CUSTOMER', 'ACTIVE', now(), now())"
+          test "$(users)" = "$((before + 1))"
           echo RESTORE | ./restore.sh "$file"
           test "$(users)" = "$before"
+          test "$(ls backups/clothing_shop_*.dump | wc -l)" -ge 2  # the safety copy is a new file
           curl -fsS http://127.0.0.1:4000/ready
           # The daily timer computes the next run with busybox date.
           docker compose run --rm --entrypoint sh backup -c 'date -d "$(date +%Y-%m-%d) 03:00" +%s'

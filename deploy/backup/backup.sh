@@ -10,8 +10,14 @@ BACKUP_TIME="${BACKUP_TIME:-03:00}"
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S %Z') backup: $*"; }
 
 run_backup() {
-  stamp=$(date +%Y-%m-%d_%H%M)
+  # Seconds in the name, and never over an existing file (a backup being restored, for example).
+  stamp=$(date +%Y-%m-%d_%H%M%S)
   file="/backups/clothing_shop_${stamp}.dump"
+  n=2
+  while [ -e "${file}" ]; do
+    file="/backups/clothing_shop_${stamp}-${n}.dump"
+    n=$((n + 1))
+  done
 
   # Custom format: compressed, and pg_restore can restore one table if needed.
   if ! pg_dump --format=custom --no-owner --file="${file}.part"; then

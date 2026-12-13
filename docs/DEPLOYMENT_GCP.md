@@ -269,7 +269,7 @@ cd ~/clothing-shop-management-system/deploy
 docker compose run --rm backup now                 # a backup right now (e.g. before a risky change)
 ls -lh backups/                                     # what is on the VM
 docker compose logs backup | tail                   # did last night's backup work?
-./restore.sh backups/clothing_shop_2026-12-13_0300.dump   # asks you to type RESTORE; makes a safety copy first
+./restore.sh backups/clothing_shop_2026-12-13_030000.dump   # asks you to type RESTORE; makes a safety copy first
 ```
 
 A backup in S3 only: download it with your AWS account into `deploy/backups/` (e.g. `scp` / upload in the SSH window), then `./restore.sh`.
