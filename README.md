@@ -1,5 +1,7 @@
 # Clothing Shop Management System
 
+[![Backend CI](https://github.com/VySengchhay/clothing-shop-management-system/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/VySengchhay/clothing-shop-management-system/actions/workflows/backend-ci.yml)
+
 Full-stack system for a single clothing shop: an **online store** (customers browse, log in, pay with **Bakong KHQR**, pick up at the shop) and an **admin / POS** (staff manage products, inventory, customers, counter sales and reports).
 
 ## Tech stack
@@ -63,7 +65,8 @@ More in [backend/README.md](backend/README.md).
 | 12. Bakong KHQR payment (mock mode now, live later), background jobs | ✅ |
 | 13. Pickup flow, order issues, receipts, sales/top-product/inventory reports | ✅ |
 | 14. Rate limits (Redis), audit log viewer + order history, Swagger polish | ✅ |
-| 15–16 | Next (see docs/BACKEND_PLAN.md) |
+| 15. GitHub Actions CI (types, lint, unit + e2e on Postgres/Redis, migration drift, Docker image boot), Dependabot | ✅ |
+| 16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

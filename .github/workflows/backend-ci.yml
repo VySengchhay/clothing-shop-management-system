@@ -1,0 +1,166 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+env:
+  # Test-only values. Real secrets never live in the repository.
+  APP_URL: http://localhost:4000
+  FRONTEND_URL: http://localhost:3000
+  CORS_ORIGINS: http://localhost:3000
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/clothing_shop
+  REDIS_URL: redis://localhost:6379
+  JWT_ACCESS_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+
+jobs:
+  test:
+    name: Types, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: clothing_shop
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # npm 10 (bundled with Node 22) has a lockfile bug with this dependency tree.
+      - name: Use npm 11
+        run: npm install -g npm@11
+
+      - name: Install (also generates the Prisma client)
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Every schema change has a migration
+        run: |
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma \
+            --script --exit-code > drift.sql || {
+            echo "::error::prisma/schema.prisma has changes without a migration. Run: npx prisma migrate dev"
+            cat drift.sql
+            exit 1
+          }
+
+      - name: E2E tests (real PostgreSQL + Redis)
+        run: npm run test:e2e
+
+  docker:
+    name: Docker image builds and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: clothing_shop
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the migrate image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          target: migrate
+          tags: clothing-shop-api-migrate:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build the production image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          target: runtime
+          tags: clothing-shop-api:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run migrations with the image
+        run: docker run --rm --network host -e DATABASE_URL clothing-shop-api-migrate:ci
+
+      - name: Start the API as in production and check /health and /ready
+        run: |
+          docker run -d --name api --network host \
+            -e NODE_ENV=production -e APP_URL -e FRONTEND_URL -e CORS_ORIGINS \
+            -e DATABASE_URL -e REDIS_URL -e JWT_ACCESS_SECRET \
+            -e COOKIE_SECURE=true -e JOBS_ENABLED=false \
+            -e BAKONG_MODE=live -e BAKONG_ACCOUNT_ID=ci_check@test -e BAKONG_API_TOKEN=not-used \
+            clothing-shop-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/ready; then echo; break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:4000/health
+          echo
+          test "$(docker inspect -f '{{.State.Running}}' api)" = true
+
+      - name: API logs
+        if: always()
+        run: docker logs api 2>&1 | tail -n 100 || true

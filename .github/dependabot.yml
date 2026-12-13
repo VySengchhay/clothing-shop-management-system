@@ -1,0 +1,33 @@
+# Weekly update pull requests. CI must be green before merging one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Phnom_Penh
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates together: one PR to review.
+      backend-minor:
+        update-types: [minor, patch]
+      nestjs:
+        patterns: ['@nestjs/*']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: monthly
+    ignore:
+      # Stay on the Node LTS line in .nvmrc; move majors on purpose.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
