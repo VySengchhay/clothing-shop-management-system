@@ -63,6 +63,14 @@ export const envSchema = z.object({
   CHECKOUT_HOLD_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
   /** Unpaid online orders one customer may have at the same time (stops hoarding stock). */
   MAX_PENDING_ORDERS_PER_CUSTOMER: z.coerce.number().int().min(1).max(10).default(2),
+  /** A paid online order not picked up after this many days is shown as overdue to staff. */
+  PICKUP_OVERDUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+
+  // ── Shop details printed on receipts ─────────────────────
+  SHOP_NAME: z.string().trim().min(1).max(60).default('Clothing Shop'),
+  SHOP_ADDRESS: z.string().trim().max(200).optional(),
+  SHOP_PHONE: z.string().trim().max(30).optional(),
+  RECEIPT_FOOTER: z.string().trim().max(200).default('Thank you for shopping with us!'),
 
   SWAGGER_ENABLED: bool.default(true),
   LOG_JSON: bool.default(false),

@@ -61,7 +61,8 @@ More in [backend/README.md](backend/README.md).
 | 10. POS cash sale, order numbers, admin order list | ✅ |
 | 11. Online cart, checkout, 15-minute holds, my orders | ✅ |
 | 12. Bakong KHQR payment (mock mode now, live later), background jobs | ✅ |
-| 13–16 | Next (see docs/BACKEND_PLAN.md) |
+| 13. Pickup flow, order issues, receipts, sales/top-product/inventory reports | ✅ |
+| 14–16 | Next (see docs/BACKEND_PLAN.md) |
 
 ## Domains
 

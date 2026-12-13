@@ -31,6 +31,7 @@ export const ORDER_DETAIL_SELECT = {
   paidAt: true,
   readyAt: true,
   pickedUpAt: true,
+  issue: true,
   createdAt: true,
   updatedAt: true,
   customer: { select: { id: true, name: true, phone: true, userId: true } },
@@ -95,6 +96,8 @@ export function toOrderDetail(row: OrderDetailRow) {
     total: money(row.total),
     currency: row.currency,
     pickupCode: row.pickupCode,
+    /** Staff only: something to handle by hand (see order-issues.ts). */
+    issue: row.issue,
     note: row.note,
     payments: row.payments.map((payment) => ({
       id: payment.id,
@@ -119,10 +122,36 @@ export function toOrderDetail(row: OrderDetailRow) {
 
 export type OrderDetail = ReturnType<typeof toOrderDetail>;
 
-/** What a shopper sees of an order: without staff-only fields (who rang it up / handed it out). */
-export function forCustomer<T extends { createdBy?: unknown; pickedUpBy?: unknown }>(order: T) {
-  const { createdBy: _createdBy, pickedUpBy: _pickedUpBy, ...rest } = order;
+/** What a shopper sees of an order: without staff-only fields (who rang it up, issues). */
+export function forCustomer<
+  T extends { createdBy?: unknown; pickedUpBy?: unknown; issue?: unknown },
+>(order: T) {
+  const { createdBy: _createdBy, pickedUpBy: _pickedUpBy, issue: _issue, ...rest } = order;
   return rest;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Statuses of a paid online order that is still waiting at the shop. */
+export const WAITING_FOR_PICKUP: OrderStatus[] = [OrderStatus.PAID, OrderStatus.READY_FOR_PICKUP];
+
+/**
+ * A paid online order should be collected within `overdueDays` of payment. Adds the deadline
+ * and whether it has passed (staff call the customer; a paid order is never cancelled).
+ */
+export function withPickupDue<
+  T extends { channel: string; status: OrderStatus; paidAt: string | null },
+>(order: T, overdueDays: number, now = new Date()) {
+  const waiting =
+    order.channel === 'ONLINE' && WAITING_FOR_PICKUP.includes(order.status) && order.paidAt;
+  if (!waiting) return { ...order, pickupDueAt: null, pickupOverdue: false };
+  const due = new Date(Date.parse(order.paidAt!) + overdueDays * DAY_MS);
+  return { ...order, pickupDueAt: due.toISOString(), pickupOverdue: due <= now };
+}
+
+/** Paid before this moment and still not collected = overdue. */
+export function overdueBefore(overdueDays: number, now = new Date()): Date {
+  return new Date(now.getTime() - overdueDays * DAY_MS);
 }
 
 export type CustomerOrderDetail = ReturnType<typeof forCustomer<OrderDetail>>;
@@ -137,6 +166,7 @@ export const ORDER_LIST_SELECT = {
   expiresAt: true,
   paidAt: true,
   pickedUpAt: true,
+  issue: true,
   createdAt: true,
   customer: { select: { id: true, name: true, phone: true } },
   createdBy: { select: { id: true, name: true } },
@@ -165,6 +195,7 @@ export function toOrderListItem(row: OrderListRow) {
         }
       : null,
     createdBy: row.createdBy,
+    issue: row.issue,
     paidAt: row.paidAt?.toISOString() ?? null,
     pickedUpAt: row.pickedUpAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),

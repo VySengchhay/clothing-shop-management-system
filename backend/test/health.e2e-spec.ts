@@ -62,6 +62,11 @@ describe('Health & HTTP conventions (e2e)', () => {
       'admin: users',
       'admin: catalog',
       'admin: inventory',
+      'admin: customers',
+      'admin: POS',
+      'admin: orders',
+      'admin: reports',
+      'me',
     ]) {
       expect(tags).toContain(tag);
     }

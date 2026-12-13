@@ -328,7 +328,7 @@ model Order {
   pickedUpAt   DateTime?    @map("picked_up_at") @db.Timestamptz(3)
   pickedUpById String?      @map("picked_up_by_id") @db.Uuid
   /// Something staff must look at, e.g. PAID_BUT_OUT_OF_STOCK (paid after the hold ended and the
-  /// item was sold meanwhile → refund by hand) or AMOUNT_MISMATCH. Null when all is fine.
+  /// item was sold meanwhile → refund by hand) or PAYMENT_MISMATCH. Null when all is fine.
   issue        String?      @db.VarChar(40)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)

@@ -26,6 +26,7 @@ These steps are done by the project owner. The code keeps every domain and secre
 | `COOKIE_SECURE` | `false` | `true` |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:4000/api/v1/auth/google/callback` | `https://api.vysengchhay.shop/api/v1/auth/google/callback` |
 | `JWT_ACCESS_SECRET` | any 32+ chars | new `openssl rand -base64 48`, never reuse the dev one |
+| `SHOP_NAME` / `SHOP_ADDRESS` / `SHOP_PHONE` | `Clothing Shop` / empty | your real shop details (printed on receipts) |
 | `BAKONG_MODE` | `mock` | `live` (mock is refused in production) |
 | `BAKONG_ACCOUNT_ID` | *(empty)* | your Bakong account, e.g. `vysengchhay@aclb` |
 | `BAKONG_MERCHANT_NAME` | `Clothing Shop` | name shown in the bank app (max 25) |

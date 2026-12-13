@@ -26,14 +26,7 @@ import {
   type BakongTransaction,
 } from './bakong/bakong.types.js';
 import { generateKhqr } from './khqr/khqr.js';
-
-/** Order issues staff must handle by hand (shown on the admin order page). */
-export const OrderIssue = {
-  /** Paid after the hold ended, and the item was sold meanwhile → refund the customer. */
-  PAID_BUT_OUT_OF_STOCK: 'PAID_BUT_OUT_OF_STOCK',
-  /** Bakong reports a different amount, currency or receiving account than the order. */
-  PAYMENT_MISMATCH: 'PAYMENT_MISMATCH',
-} as const;
+import { OrderIssue } from '../orders/order-issues.js';
 
 /** Unambiguous characters for pickup codes (no 0/O, 1/I/L). */
 const PICKUP_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

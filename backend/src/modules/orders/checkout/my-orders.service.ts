@@ -1,6 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AppError } from '../../../common/errors/app-error.js';
 import { Paginated } from '../../../common/http/paginated.js';
+import type { Env } from '../../../config/env.schema.js';
 import { OrderStatus } from '../../../generated/prisma/enums.js';
 import { CatalogCacheService } from '../../../infra/cache/catalog-cache.service.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
@@ -12,17 +14,23 @@ import {
   ORDER_LIST_SELECT,
   toOrderDetail,
   toOrderListItem,
+  withPickupDue,
 } from '../order-mappers.js';
 import type { MyOrdersQuery } from './checkout.schemas.js';
 
 /** A shopper's own orders. Another customer's order is simply "not found". */
 @Injectable()
 export class MyOrdersService {
+  private readonly overdueDays: number;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cache: CatalogCacheService,
     private readonly audit: AuditService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.overdueDays = config.get('PICKUP_OVERDUE_DAYS', { infer: true });
+  }
 
   async list(userId: string, query: MyOrdersQuery) {
     const where = { customer: { userId } };
@@ -36,7 +44,7 @@ export class MyOrdersService {
       this.prisma.order.count({ where }),
     ]);
     return new Paginated(
-      rows.map((row) => forCustomer(toOrderListItem(row))),
+      rows.map((row) => forCustomer(withPickupDue(toOrderListItem(row), this.overdueDays))),
       total,
       query,
     );
@@ -48,7 +56,7 @@ export class MyOrdersService {
       select: ORDER_DETAIL_SELECT,
     });
     if (!row) throw orderNotFound();
-    return forCustomer(toOrderDetail(row));
+    return forCustomer(withPickupDue(toOrderDetail(row), this.overdueDays));
   }
 
   /**

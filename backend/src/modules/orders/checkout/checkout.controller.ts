@@ -20,6 +20,7 @@ import {
   type MyOrdersQuery,
 } from './checkout.schemas.js';
 import { CheckoutService } from './checkout.service.js';
+import { ReceiptService } from '../receipt.service.js';
 import { MyOrdersService } from './my-orders.service.js';
 
 @ApiTags('me')
@@ -29,6 +30,7 @@ export class CheckoutController {
   constructor(
     private readonly checkoutService: CheckoutService,
     private readonly myOrders: MyOrdersService,
+    private readonly receipts: ReceiptService,
   ) {}
 
   @Post('checkout')
@@ -61,6 +63,12 @@ export class CheckoutController {
   @ApiOperation({ summary: 'One of my orders (status, items, payment, pickup code once paid)' })
   get(@CurrentUser('id') userId: string, @Param('id', { schema: orderIdParam }) id: string) {
     return this.myOrders.get(userId, id);
+  }
+
+  @Get('orders/:id/receipt')
+  @ApiOperation({ summary: 'Receipt of one of my paid orders (to print or save)' })
+  receipt(@CurrentUser('id') userId: string, @Param('id', { schema: orderIdParam }) id: string) {
+    return this.receipts.forCustomer(userId, id);
   }
 
   @Post('orders/:id/cancel')

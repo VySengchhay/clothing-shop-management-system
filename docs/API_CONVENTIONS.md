@@ -222,8 +222,37 @@ Phone numbers are accepted in any format (`012 345 678`, `012-345-678`, `+855 12
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /admin/orders?channel=POS\|ONLINE&status=&customerId=&from=&to=&search=` | `search`: order number, pickup code, customer name or phone |
-| `GET /admin/orders/:id` | Items (prices as sold), payments (with change), customer, cashier, timestamps |
+| `GET /admin/orders?channel=POS\|ONLINE&status=&customerId=&from=&to=&search=&issue=&overdue=` | `search`: order number, pickup code, customer name or phone. `issue=ANY\|PAID_BUT_OUT_OF_STOCK\|PAYMENT_MISMATCH`. `overdue=true`: not collected in time |
+| `GET /admin/orders/counts` | Badges: `{ toPrepare, readyForPickup, overdue, issues, awaitingPayment }` |
+| `GET /admin/orders/:id` | Items (prices as sold), payments (with change), customer, cashier, `issue`, `pickupDueAt`, `pickupOverdue` |
+| `GET /admin/orders/:id/receipt` | Receipt data to print (paid orders only, else 409 `ORDER_NOT_PAID`) |
+| `POST /admin/orders/:id/resolve-issue` | **ADMIN.** `{ note }` — what was done (e.g. the refund). Clears the issue; the note is kept in the audit log. 409 `NO_ISSUE` |
+
+### Pickup at the shop (ADMIN + STAFF)
+
+Online order: `PAID` → staff pack it → `READY_FOR_PICKUP` → customer shows the 6-letter code → `PICKED_UP`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /admin/orders/:id/ready` | Packed and waiting (paid online orders only; twice is fine). Else 409 `INVALID_ORDER_STATUS` |
+| `GET /admin/orders/pickup/:code` | Look up the order before handing over (shows the items to give) |
+| `POST /admin/orders/pickup` | `{ code }` → `PICKED_UP` with who handed it over. Also works straight from `PAID`. 404 `PICKUP_CODE_NOT_FOUND`, 409 `ALREADY_PICKED_UP` |
+
+Codes may be typed in any case, with spaces or a dash (`abc-234` = `ABC234`). An order not collected within `PICKUP_OVERDUE_DAYS` (7) of payment shows `pickupOverdue: true` — staff call the customer; a paid order is never cancelled. Shoppers see `pickupDueAt` ("collect by …").
+
+**Receipt shape:** `{ shop: { name, address, phone }, orderNo, channel, paidAt, paidAtLocal ("13 Dec 2026, 14:05"), cashier, customer, items: [{ name, variant ("M / Red"), sku, quantity, unitPrice, lineTotal }], itemCount, subtotal, total, currency, payment: { method, label, amount, cashReceived, change }, pickupCode, pickedUpAt, footer }`. Shop details come from `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `RECEIPT_FOOTER`.
+
+### Reports
+
+Days are the shop's local days (`YYYY-MM-DD`, both ends included; default the last 30 days; at most 366). A sale counts on the day it was paid; orders given back as `PAID_BUT_OUT_OF_STOCK` are not sales.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/reports/sales?from=&to=` | **ADMIN.** `{ totals: { orders, items, revenue, averageOrder }, byChannel: { POS, ONLINE }, byPaymentMethod: { CASH, BAKONG }, days: [{ day, orders, items, revenue }] }` (every day, zeros included — ready for a chart) |
+| `GET /admin/reports/top-products?from=&to=&limit=10&sortBy=quantity\|revenue` | **ADMIN.** `{ products: [{ rank, productId, name, category, quantity, revenue, orders }] }` |
+| `GET /admin/reports/inventory` | ADMIN + STAFF. Inventory summary + `categories: [{ name, products, variants, units, outOfStock, lowStock, retailValue }]` |
+
+400 `INVALID_RANGE` when `from` is after `to` or the range is longer than a year.
 
 ### Cart & checkout (signed-in shopper)
 
@@ -236,7 +265,8 @@ Before login the frontend keeps a guest cart in the browser; after login it send
 | `DELETE /me/cart/items/:variantId` · `DELETE /me/cart` | Remove a line · empty the cart |
 | `POST /me/cart/merge` | `{ items: [{ variantId, quantity }] }` — adds to the account cart (max 20 per line, unknown items skipped) |
 | `POST /me/checkout` | `{ phone?, note? }` + header `Idempotency-Key` → order `PENDING_PAYMENT` with `expiresAt` (15 min) |
-| `GET /me/orders` · `GET /me/orders/:id` | My orders (others' orders are 404) |
+| `GET /me/orders` · `GET /me/orders/:id` | My orders (others' orders are 404); paid ones show `pickupCode` and `pickupDueAt` |
+| `GET /me/orders/:id/receipt` | Receipt of my paid order (same shape as staff, without `cashier`) |
 | `POST /me/orders/:id/cancel` | Cancel an unpaid order (paid → 409 `ORDER_CANNOT_BE_CANCELLED`) |
 
 Line `status`: `OK`, `NOT_ENOUGH_STOCK` (see `available`), `UNAVAILABLE` (not sold any more / sold out). Checkout is allowed only when `canCheckout` is true.
