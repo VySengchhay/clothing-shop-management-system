@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { runWithRequestContext } from './request-context.js';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -21,5 +22,5 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
   const id = incoming && SAFE_ID.test(incoming) ? incoming : randomUUID();
   req.requestId = id;
   res.setHeader('X-Request-Id', id);
-  next();
+  runWithRequestContext(req, id, next);
 }

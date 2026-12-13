@@ -441,11 +441,14 @@ model AuditLog {
   before    Json?
   after     Json?
   ip        String?  @db.VarChar(64)
+  /// Same id as the X-Request-Id header and the logs of that request.
+  requestId String?  @map("request_id") @db.VarChar(128)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([entity, entityId])
+  @@index([action, createdAt])
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("audit_logs")

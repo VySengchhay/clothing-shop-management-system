@@ -45,6 +45,32 @@ List response:
 | 429 | Rate limited |
 | 500 | Unexpected error (no internal details leaked) |
 
+## Rate limits
+
+Counted in Redis (shared by all API servers), per signed-in user — or per IP when signed out.
+
+| Routes | Limit |
+|---|---|
+| Everything else (default) | `RATE_LIMIT_PER_MINUTE` (300) per minute |
+| Sign-in, `/auth/refresh`, `/auth/logout` | 20 per minute **per IP** |
+| `POST /me/checkout` | 10 per minute |
+| `POST …/pay/bakong`, `…/payment/mock-pay` | 20 per minute |
+| `GET …/payment` (polling every 3 s) | 60 per minute |
+| Pickup code look-up / hand-over | 60 per minute |
+| Product photo upload | 30 per minute |
+| `/health`, `/ready`, `/media/*` | not limited |
+
+Every limited response has `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds). Over the limit: **429** `RATE_LIMITED`, header `Retry-After` and `details.retryAfter` — the frontend shows "Please wait N seconds". If Redis is down, limits are skipped (the shop keeps selling).
+
+## Audit log
+
+Every change by staff, every payment confirmed by the system, every sign-in and every stolen refresh token is recorded with who, when, the client IP and the request id (the `X-Request-Id` of that request, also in the logs).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /admin/audit-logs?entity=&entityId=&userId=&action=&from=&to=` | **ADMIN.** `action` is exact (`order.pickup`) or a prefix (`order.*`). Items: `{ action, entity, entityId, user: { id, name, role } \| null (system), before, after, ip, requestId, createdAt }` |
+| `GET /admin/orders/:id/history` | ADMIN + STAFF. One order's timeline, oldest first: checkout, paid, ready, pickup, issue resolved (with its note) |
+
 ## Pagination, search, sort
 
 `GET /products?page=1&limit=20&search=shirt&categoryId=...&sort=-createdAt`

@@ -14,6 +14,7 @@ import {
 import { AuthService } from '../auth.service.js';
 import { safeReturnTo } from '../return-to.js';
 import { GoogleLoginError, GoogleOidcService } from './google-oidc.service.js';
+import { RateLimit } from '../../../common/http/rate-limit.decorator.js';
 
 /**
  * Browser flow (full-page redirects, not fetch):
@@ -27,6 +28,7 @@ import { GoogleLoginError, GoogleOidcService } from './google-oidc.service.js';
 @ApiTags('auth')
 @Public()
 @RawResponse()
+@RateLimit('auth')
 @Controller('auth/google')
 export class GoogleAuthController {
   private readonly logger = new Logger(GoogleAuthController.name);

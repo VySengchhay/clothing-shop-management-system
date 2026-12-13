@@ -19,6 +19,7 @@ import { Role } from '../../../generated/prisma/enums.js';
 import { idParam } from '../products.schemas.js';
 import { MAX_IMAGE_BYTES, MAX_IMAGES_PER_PRODUCT } from './image-processor.js';
 import { ProductImagesService } from './product-images.service.js';
+import { RateLimit } from '../../../common/http/rate-limit.decorator.js';
 
 const updateImageSchema = z
   .strictObject({
@@ -44,6 +45,7 @@ export class ProductImagesController {
     return this.images.list(productId);
   }
 
+  @RateLimit('upload')
   @Post()
   @ApiOperation({
     summary: `Upload 1–${MAX_IMAGES_PER_PRODUCT} photos (multipart field "files", max 5 MB each)`,

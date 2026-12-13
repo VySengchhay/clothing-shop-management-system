@@ -1,10 +1,11 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { requestIdMiddleware } from './common/http/request-id.middleware.js';
+import { buildSwaggerDocument, SWAGGER_UI_OPTIONS } from './common/http/swagger.js';
 import type { Env } from './config/env.schema.js';
 
 export const API_PREFIX = 'api/v1';
@@ -29,7 +30,13 @@ export function configureApp(app: NestExpressApplication): void {
   app.enableCors({
     origin: config.get('CORS_ORIGINS', { infer: true }),
     credentials: true, // refresh-token cookie
-    exposedHeaders: ['X-Request-Id', 'Retry-After'],
+    exposedHeaders: [
+      'X-Request-Id',
+      'Retry-After',
+      'RateLimit-Limit',
+      'RateLimit-Remaining',
+      'RateLimit-Reset',
+    ],
   });
 
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health', 'ready'] });
@@ -37,14 +44,6 @@ export function configureApp(app: NestExpressApplication): void {
   app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   if (config.get('SWAGGER_ENABLED', { infer: true })) {
-    const document = new DocumentBuilder()
-      .setTitle('Clothing Shop API')
-      .setDescription('Online store, POS and admin API. See docs/API_CONVENTIONS.md.')
-      .setVersion('1.0')
-      .addBearerAuth()
-      .build();
-    SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document), {
-      jsonDocumentUrl: 'docs/json',
-    });
+    SwaggerModule.setup('docs', app, () => buildSwaggerDocument(app), SWAGGER_UI_OPTIONS);
   }
 }

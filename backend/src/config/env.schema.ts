@@ -72,6 +72,11 @@ export const envSchema = z.object({
   SHOP_PHONE: z.string().trim().max(30).optional(),
   RECEIPT_FOOTER: z.string().trim().max(200).default('Thank you for shopping with us!'),
 
+  /** Limits per user/IP in Redis (see common/http/rate-limit.decorator.ts). Tests turn it off. */
+  RATE_LIMIT_ENABLED: bool.default(true),
+  /** Default requests per minute for one user (or one IP when signed out). */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(10_000).default(300),
+
   SWAGGER_ENABLED: bool.default(true),
   LOG_JSON: bool.default(false),
 

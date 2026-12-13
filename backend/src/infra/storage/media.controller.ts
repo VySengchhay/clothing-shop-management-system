@@ -6,6 +6,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import { RawResponse } from '../../common/interceptors/response-envelope.interceptor.js';
 import { isServableMediaKey } from './media-keys.js';
 import { StorageService } from './storage.service.js';
+import { SkipRateLimit } from '../../common/http/rate-limit.decorator.js';
 
 /**
  * Stable image URLs when there is no public CDN (S3_PUBLIC_BASE_URL empty):
@@ -16,6 +17,7 @@ import { StorageService } from './storage.service.js';
 @ApiExcludeController()
 @Public()
 @RawResponse()
+@SkipRateLimit()
 @Controller('media')
 export class MediaController {
   constructor(private readonly storage: StorageService) {}

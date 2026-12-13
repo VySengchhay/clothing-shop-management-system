@@ -66,10 +66,16 @@ describe('Health & HTTP conventions (e2e)', () => {
       'admin: POS',
       'admin: orders',
       'admin: reports',
+      'admin: audit',
       'me',
     ]) {
       expect(tags).toContain(tag);
     }
+    expect(res.body.components.schemas.ErrorResponse).toBeDefined();
+    const checkout = res.body.paths['/api/v1/me/checkout'].post;
+    expect(Object.keys(checkout.responses)).toEqual(
+      expect.arrayContaining(['401', '429', 'default']),
+    );
   });
 
   it('only allows configured CORS origins', async () => {

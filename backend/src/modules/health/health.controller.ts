@@ -6,6 +6,7 @@ import { Public } from '../../common/auth/auth.decorators.js';
 import { RawResponse } from '../../common/interceptors/response-envelope.interceptor.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { REDIS } from '../../infra/redis/redis.module.js';
+import { SkipRateLimit } from '../../common/http/rate-limit.decorator.js';
 
 @Injectable()
 export class DependencyHealthIndicators {
@@ -42,6 +43,7 @@ export class DependencyHealthIndicators {
 @ApiTags('health')
 @Public()
 @RawResponse()
+@SkipRateLimit()
 @Controller()
 export class HealthController {
   constructor(

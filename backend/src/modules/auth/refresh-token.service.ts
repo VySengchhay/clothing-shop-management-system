@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Env } from '../../config/env.schema.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /** A rotated token presented again within this window is treated as a race between tabs, not theft. */
 const REUSE_GRACE_MS = 20_000;
@@ -37,6 +38,7 @@ export class RefreshTokenService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
     config: ConfigService<Env, true>,
   ) {
     this.ttlMs = config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true }) * 24 * 60 * 60 * 1000;
@@ -73,6 +75,13 @@ export class RefreshTokenService {
         current.replacedById && Date.now() - current.revokedAt.getTime() < REUSE_GRACE_MS;
       if (!rotatedRecently) {
         await this.revokeFamily(current.familyId);
+        await this.audit.record({
+          userId: current.userId,
+          action: 'auth.token_reuse',
+          entity: 'user',
+          entityId: current.userId,
+          after: { familyId: current.familyId, signedOut: 'this device' },
+        });
         this.logger.warn(
           { userId: current.userId, familyId: current.familyId },
           'Refresh token reuse detected — family revoked',

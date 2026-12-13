@@ -8,6 +8,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import type { Env } from '../../config/env.schema.js';
 import { clearRefreshCookie, REFRESH_COOKIE, setRefreshCookie } from './auth-cookies.js';
 import { AuthService, type Session } from './auth.service.js';
+import { RateLimit } from '../../common/http/rate-limit.decorator.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -30,6 +31,7 @@ export class AuthController {
    * The frontend must send `credentials: 'include'`.
    */
   @Public()
+  @RateLimit('auth')
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a new access token from the refresh-token cookie' })
@@ -54,6 +56,7 @@ export class AuthController {
 
   /** Signs out this browser. Always succeeds. */
   @Public()
+  @RateLimit('auth')
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Sign out on this device' })

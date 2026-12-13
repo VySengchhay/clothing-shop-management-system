@@ -4,6 +4,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import { AuthProvider, Role, UserStatus } from '../../generated/prisma/enums.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { AccessTokenService } from './access-token.service.js';
 import { RefreshTokenService, type ClientInfo } from './refresh-token.service.js';
 
@@ -48,6 +49,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly accessTokens: AccessTokenService,
     private readonly refreshTokens: RefreshTokenService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -77,6 +79,7 @@ export class AuthService {
           ? await tx.user.findUnique({ where: { email }, select: USER_SELECT })
           : null;
 
+      const isNewUser = !user;
       if (!user) {
         user = await tx.user.create({
           data: { email, name: identity.name, avatarUrl: identity.avatarUrl, role: Role.CUSTOMER },
@@ -121,6 +124,16 @@ export class AuthService {
           email: user.email ?? email,
         },
       });
+      await this.audit.record(
+        {
+          userId: user.id,
+          action: 'auth.login',
+          entity: 'user',
+          entityId: user.id,
+          after: { provider: identity.provider, newUser: isNewUser, role },
+        },
+        tx,
+      );
       return user.id;
     });
 

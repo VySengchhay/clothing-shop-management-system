@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from 
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
 import { Role } from '../../generated/prisma/enums.js';
+import { AuditService } from '../audit/audit.service.js';
 import { AdminOrdersService } from './admin-orders.service.js';
 import {
   adminOrdersQuerySchema,
@@ -14,6 +15,7 @@ import {
   type ResolveIssue,
 } from './orders.schemas.js';
 import { ReceiptService } from './receipt.service.js';
+import { RateLimit } from '../../common/http/rate-limit.decorator.js';
 
 @ApiTags('admin: orders')
 @ApiBearerAuth()
@@ -23,6 +25,7 @@ export class AdminOrdersController {
   constructor(
     private readonly orders: AdminOrdersService,
     private readonly receipts: ReceiptService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -43,6 +46,7 @@ export class AdminOrdersController {
     return this.orders.counts();
   }
 
+  @RateLimit('pickup')
   @Get('pickup/:code')
   @ApiOperation({
     summary: 'Find an order by the pickup code the customer shows (before handing over)',
@@ -51,6 +55,7 @@ export class AdminOrdersController {
     return this.orders.findByPickupCode(code);
   }
 
+  @RateLimit('pickup')
   @Post('pickup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Hand over a paid online order: checks the pickup code → PICKED_UP' })
@@ -62,6 +67,15 @@ export class AdminOrdersController {
   @ApiOperation({ summary: 'One order with items, payments, change given, issue, pickup deadline' })
   get(@Param('id', { schema: orderIdParam }) id: string) {
     return this.orders.get(id);
+  }
+
+  @Get(':id/history')
+  @ApiOperation({
+    summary: 'Timeline of an order: checkout, payment, ready, pickup, issues and their notes',
+  })
+  async history(@Param('id', { schema: orderIdParam }) id: string) {
+    await this.orders.get(id); // 404 for an unknown order
+    return this.audit.history('order', id);
   }
 
   @Get(':id/receipt')

@@ -22,6 +22,7 @@ import {
 import { CheckoutService } from './checkout.service.js';
 import { ReceiptService } from '../receipt.service.js';
 import { MyOrdersService } from './my-orders.service.js';
+import { RateLimit } from '../../../common/http/rate-limit.decorator.js';
 
 @ApiTags('me')
 @ApiBearerAuth()
@@ -33,6 +34,7 @@ export class CheckoutController {
     private readonly receipts: ReceiptService,
   ) {}
 
+  @RateLimit('checkout')
   @Post('checkout')
   @ApiOperation({
     summary: 'Buy the whole cart: creates an order waiting for payment, items held 15 minutes',

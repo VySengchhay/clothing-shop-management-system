@@ -21,6 +21,7 @@ import { setRefreshCookie } from '../auth-cookies.js';
 import { AuthService, type Session } from '../auth.service.js';
 import { safeReturnTo } from '../return-to.js';
 import { TelegramLoginError, TelegramLoginService } from './telegram-login.service.js';
+import { RateLimit } from '../../../common/http/rate-limit.decorator.js';
 
 /** Widget fields as received; extra fields are kept because the signature covers them. */
 const telegramBodySchema = z.looseObject({}).transform((value) => value as Record<string, unknown>);
@@ -73,6 +74,7 @@ export class TelegramAuthController {
 
   @Public()
   @RawResponse()
+  @RateLimit('auth')
   @Get('callback')
   @ApiOperation({ summary: 'Telegram widget redirects here (browser redirect)' })
   async callback(@Req() req: Request, @Res() res: Response) {
@@ -99,6 +101,7 @@ export class TelegramAuthController {
   }
 
   @Public()
+  @RateLimit('auth')
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign in with Telegram widget data (JavaScript callback)' })
@@ -118,6 +121,7 @@ export class TelegramAuthController {
   }
 
   /** Adds Telegram as a second way to sign in to the current account (e.g. staff using Google). */
+  @RateLimit('auth')
   @Post('link')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()

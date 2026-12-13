@@ -171,6 +171,22 @@ describe('Pickup, issues, receipts and reports (e2e)', () => {
       expect(await prisma.auditLog.count({ where: { entityId: id, action: 'order.pickup' } })).toBe(
         1,
       );
+
+      const history = (
+        await api().get(`/api/v1/admin/orders/${id}/history`).set(as(staff)).expect(200)
+      ).body.data;
+      expect(history.map((h: { action: string }) => h.action)).toEqual([
+        'order.checkout',
+        'order.paid',
+        'order.ready',
+        'order.pickup',
+      ]);
+      expect(history[3].user.name).toBe(staffName);
+      expect(history[1].user).toBeNull(); // confirmed by the system (payment check)
+      await api()
+        .get('/api/v1/admin/orders/00000000-0000-7000-8000-000000000000/history')
+        .set(as(staff))
+        .expect(404);
     });
 
     it('a customer who arrives before the order was marked ready can still collect it', async () => {

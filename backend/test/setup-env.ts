@@ -8,3 +8,5 @@ process.env.TELEGRAM_BOT_TOKEN ??= '123456789:e2e-only-telegram-bot-token';
 process.env.TELEGRAM_BOT_USERNAME ??= 'e2e_shop_bot';
 process.env.JOBS_ENABLED = 'false'; // tests call the payment service directly
 process.env.BAKONG_MODE = 'mock';
+// Many requests from one IP in a few seconds: limits have their own test (rate-limit.e2e-spec.ts).
+process.env.RATE_LIMIT_ENABLED = 'false';

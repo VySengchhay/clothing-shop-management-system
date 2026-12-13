@@ -71,6 +71,7 @@ These steps are done by the project owner. The code keeps every domain and secre
 - Set `TRUST_PROXY_HOPS=1` and `LOG_JSON=true` on the VMs.
 - The API trusts the proxy (`trust proxy`) so client IPs and HTTPS are correct.
 - **Migrations:** run `npx prisma migrate deploy` once per release, not on every VM start.
+- **Rate limits need the real client IP:** keep `TRUST_PROXY_HOPS=1` behind the GCP load balancer. With 0, every visitor looks like the load balancer and shares one limit; too high, and clients can fake their IP with `X-Forwarded-For`.
 - **Secrets:** Google Secret Manager or a protected `.env` on the VM. Never commit `.env`.
 - **Firewall:** VMs accept traffic only from Google load balancer ranges (`130.211.0.0/22`, `35.191.0.0/16`) plus SSH for admins.
 - Use `docker-compose.prod.yml` on each VM (api + web only).
