@@ -150,6 +150,7 @@ useSeoMeta({
 
 <template>
   <div class="mx-auto max-w-7xl sm:px-6">
+    <BackLink :fallback="`/category/${p.category.slug}`" class="ml-3.5 mt-1 sm:ml-0" />
     <div class="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10">
       <!-- Pictures: swipe on a phone, a column on a computer -->
       <section aria-label="Pictures" class="min-w-0">

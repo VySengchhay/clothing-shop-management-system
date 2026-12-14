@@ -41,12 +41,11 @@ useSeoMeta({
 
 <template>
   <div class="mx-auto max-w-7xl px-4 sm:px-6">
-    <nav v-if="found!.parent" aria-label="Breadcrumb" class="pt-2 text-sm">
-      <NuxtLink :to="`/category/${found!.parent.slug}`" class="text-muted hover:text-ink">{{
-        found!.parent.name
-      }}</NuxtLink>
-    </nav>
-    <h1 class="display mt-1 text-[64px] sm:text-[104px]">{{ title }}</h1>
+    <BackLink
+      :fallback="found!.parent ? `/category/${found!.parent.slug}` : '/'"
+      class="-ml-0.5 mt-1"
+    />
+    <h1 class="display text-[64px] sm:text-[104px]">{{ title }}</h1>
 
     <nav
       v-if="subcategories.length"

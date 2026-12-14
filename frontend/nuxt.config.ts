@@ -13,7 +13,7 @@ export default defineNuxtConfig({
       // Overridden at run time by NUXT_PUBLIC_API_BASE, NUXT_PUBLIC_SITE_URL, NUXT_PUBLIC_SHOP_NAME
       apiBase: 'http://localhost:4000/api/v1',
       siteUrl: 'http://localhost:3000',
-      shopName: 'Sengchhay',
+      shopName: 'Chochic & Co',
     },
   },
 
