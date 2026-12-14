@@ -25,6 +25,7 @@ import type {
   AdminProductsQuery,
   CreateProduct,
   CreateVariant,
+  StoreFiltersQuery,
   StoreProductsQuery,
   UpdateProduct,
 } from './products.schemas.js';
@@ -32,6 +33,28 @@ import { ProductImageUrls } from './product-image-urls.js';
 
 export const productNotFound = () =>
   new AppError('PRODUCT_NOT_FOUND', 'Product not found.', HttpStatus.NOT_FOUND);
+
+export interface StoreFilters {
+  sizes: string[];
+  colors: string[];
+  price: { min: string | null; max: string | null };
+}
+
+const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+
+/** XS < S < M < L < XL; 24 < 26 < 28; 4Y < 6Y < 10Y; anything else alphabetically, last. */
+export function compareSizes(a: string, b: string): number {
+  const rank = (size: string): [number, number, string] => {
+    const letter = LETTER_SIZES.indexOf(size.toUpperCase());
+    if (letter >= 0) return [0, letter, size];
+    const number = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/i.exec(size);
+    if (number) return [number[2] ? 2 : 1, Number(number[1]), size];
+    return [3, 0, size];
+  };
+  const [ga, na, sa] = rank(a);
+  const [gb, nb, sb] = rank(b);
+  return ga - gb || na - nb || sa.localeCompare(sb);
+}
 
 /** Products the store shows: active, not deleted, in an active category. */
 const VISIBLE: Prisma.ProductWhereInput = {
@@ -96,7 +119,34 @@ export class ProductsService {
     });
   }
 
-  private async storeWhere(query: StoreProductsQuery): Promise<Prisma.ProductWhereInput> {
+  /** Sizes, colours and the price range of what a category page or a search shows. */
+  storeFilters(query: StoreFiltersQuery): Promise<StoreFilters> {
+    return this.cache.getOrSet('products:filters', query, async () => {
+      const where = await this.storeWhere(query);
+      const variants = await this.prisma.productVariant.findMany({
+        where: { isActive: true, product: where },
+        select: { size: true, color: true, price: true, product: { select: { basePrice: true } } },
+      });
+      const prices = variants.map((v) => v.price ?? v.product.basePrice);
+      const min = prices.reduce<Prisma.Decimal | null>(
+        (m, p) => (m === null || p.lt(m) ? p : m),
+        null,
+      );
+      const max = prices.reduce<Prisma.Decimal | null>(
+        (m, p) => (m === null || p.gt(m) ? p : m),
+        null,
+      );
+      return {
+        sizes: [...new Set(variants.map((v) => v.size))].sort(compareSizes),
+        colors: [...new Set(variants.map((v) => v.color))].sort((a, b) => a.localeCompare(b)),
+        price: { min: min ? money(min) : null, max: max ? money(max) : null },
+      };
+    });
+  }
+
+  private async storeWhere(
+    query: Pick<StoreProductsQuery, 'category' | 'search'> & Partial<StoreProductsQuery>,
+  ): Promise<Prisma.ProductWhereInput> {
     const and: Prisma.ProductWhereInput[] = [VISIBLE];
 
     if (query.category) {

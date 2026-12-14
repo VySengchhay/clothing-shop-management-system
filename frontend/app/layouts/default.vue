@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const config = useRuntimeConfig();
 const auth = useAuthStore();
+const bag = useBagStore();
 </script>
 
 <template>
@@ -36,8 +37,20 @@ const auth = useAuthStore();
             color="neutral"
             variant="ghost"
             size="lg"
-            aria-label="Bag"
-          />
+            class="relative"
+            :aria-label="
+              bag.count ? `Bag, ${bag.count} ${bag.count === 1 ? 'item' : 'items'}` : 'Bag'
+            "
+          >
+            <ClientOnly>
+              <span
+                v-if="bag.count"
+                class="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[10px] font-bold text-white"
+                aria-hidden="true"
+                >{{ bag.count }}</span
+              >
+            </ClientOnly>
+          </UButton>
         </nav>
       </div>
     </header>

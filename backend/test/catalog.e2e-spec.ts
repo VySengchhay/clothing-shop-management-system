@@ -284,6 +284,24 @@ describe('Catalog: categories, products, variants (e2e)', () => {
       });
     });
 
+    it('filter menus list the sizes (in size order), colours and price range that exist', async () => {
+      const res = await api()
+        .get(
+          `/api/v1/store/products/filters?${new URLSearchParams({ category: childSlug, search: 'Search Shirt' })}`,
+        )
+        .expect(200);
+      // The hidden product's sizes/colours are not offered.
+      expect(res.body.data).toEqual({
+        sizes: ['S', 'XL'],
+        colors: ['Blue'],
+        price: { min: '20.00', max: '25.00' },
+      });
+      const none = await api()
+        .get('/api/v1/store/products/filters?category=no-such-category')
+        .expect(200);
+      expect(none.body.data).toEqual({ sizes: [], colors: [], price: { min: null, max: null } });
+    });
+
     it('an unknown category returns nothing (not everything)', async () => {
       const res = await api().get('/api/v1/store/products?category=no-such-category').expect(200);
       expect(res.body.meta.total).toBe(0);

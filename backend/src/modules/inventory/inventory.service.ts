@@ -256,6 +256,12 @@ export class InventoryService {
       stockQuantity: query.outOfStock
         ? 0
         : { lte: this.prisma.productVariant.fields.lowStockThreshold },
+      ...(query.search && {
+        OR: [
+          { product: { name: { contains: query.search, mode: 'insensitive' } } },
+          { sku: { contains: query.search, mode: 'insensitive' } },
+        ],
+      }),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.productVariant.findMany({

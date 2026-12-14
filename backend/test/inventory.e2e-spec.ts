@@ -289,7 +289,9 @@ describe('Inventory (e2e)', () => {
       [3, 2],
     ]);
     const res = await api()
-      .get('/api/v1/admin/inventory/low-stock?limit=100')
+      .get(
+        `/api/v1/admin/inventory/low-stock?limit=100&search=${encodeURIComponent(`E2E ${RUN} Low`)}`,
+      )
       .set(as())
       .expect(200);
     const ids = res.body.data.map((v: { id: string }) => v.id);
@@ -299,7 +301,9 @@ describe('Inventory (e2e)', () => {
     expect(ids.indexOf(empty.id)).toBeLessThan(ids.indexOf(low.id));
 
     const out = await api()
-      .get('/api/v1/admin/inventory/low-stock?outOfStock=true&limit=100')
+      .get(
+        `/api/v1/admin/inventory/low-stock?outOfStock=true&limit=100&search=${encodeURIComponent(`E2E ${RUN} Low`)}`,
+      )
       .set(as())
       .expect(200);
     const outIds = out.body.data.map((v: { id: string }) => v.id);

@@ -77,5 +77,7 @@ export const lowStockQuerySchema = paginationQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Only variants with nothing left. */
   outOfStock: z.stringbool().optional(),
+  /** Product name or SKU. */
+  search: z.string().trim().min(1).max(100).optional(),
 });
 export type LowStockQuery = z.infer<typeof lowStockQuerySchema>;

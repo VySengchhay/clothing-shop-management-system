@@ -118,3 +118,10 @@ export const storeProductsQuerySchema = paginationQuerySchema.extend({
   sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
 });
 export type StoreProductsQuery = z.infer<typeof storeProductsQuerySchema>;
+
+/** Which filters make sense for a category page or a search. */
+export const storeFiltersQuerySchema = storeProductsQuerySchema.pick({
+  category: true,
+  search: true,
+});
+export type StoreFiltersQuery = z.infer<typeof storeFiltersQuerySchema>;

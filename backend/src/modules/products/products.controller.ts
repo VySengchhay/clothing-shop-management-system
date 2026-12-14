@@ -20,7 +20,9 @@ import {
   createProductSchema,
   createVariantSchema,
   idParam,
+  storeFiltersQuerySchema,
   storeProductsQuerySchema,
+  type StoreFiltersQuery,
   updateProductSchema,
   updateVariantSchema,
   type AdminProductsQuery,
@@ -46,6 +48,14 @@ export class StoreProductsController {
   async list(@Query({ schema: storeProductsQuerySchema }) query: StoreProductsQuery) {
     const { items, total } = await this.products.storeList(query);
     return new Paginated(items, total, query);
+  }
+
+  @Get('filters')
+  @ApiOperation({
+    summary: 'Sizes, colours and price range available in a category or search (for filter menus)',
+  })
+  filters(@Query({ schema: storeFiltersQuerySchema }) query: StoreFiltersQuery) {
+    return this.products.storeFilters(query);
   }
 
   @Get(':slug')

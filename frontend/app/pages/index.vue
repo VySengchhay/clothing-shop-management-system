@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category, ProductCard } from '~/types/api';
+import type { ProductCard } from '~/types/api';
 
 const api = useApi();
 const config = useRuntimeConfig();
@@ -10,19 +10,13 @@ useSeoMeta({
 });
 
 const [{ data: categories }, { data: products }] = await Promise.all([
-  useAsyncData('home-categories', () => api.get<Category[]>('/store/categories')),
+  useCategories(),
   useAsyncData('home-products', () =>
     api.page<ProductCard>('/store/products', { sort: 'newest', inStock: true, limit: 36 }),
   ),
 ]);
 
-// Women first: the order shoppers expect, whatever order the admin created them in.
-const ORDER = ['women', 'men', 'kids'];
-const topCategories = computed(() =>
-  [...(categories.value ?? [])].sort(
-    (a, b) => (ORDER.indexOf(a.slug) + 1 || 99) - (ORDER.indexOf(b.slug) + 1 || 99),
-  ),
-);
+const topCategories = computed(() => categories.value ?? []);
 /** Newest first, but taking turns between categories, so the page is not all one kind. */
 const mixed = computed(() => {
   const groups = new Map<string, ProductCard[]>();

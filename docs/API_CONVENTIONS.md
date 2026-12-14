@@ -157,6 +157,7 @@ User object: `{ id, email, name, avatarUrl, role, status, lastLoginAt, createdAt
 |---|---|
 | `GET /store/categories` | Active categories as a tree `[{ id, name, slug, children: [...] }]` |
 | `GET /store/products` | Product cards. Query: `search`, `category` (slug; a parent includes its sub-categories), `size`, `color`, `minPrice`, `maxPrice`, `inStock=true`, `sort=newest\|price_asc\|price_desc\|name`, `page`, `limit` (max 48) |
+| `GET /store/products/filters` | For filter menus: `{ sizes, colors, price: { min, max } }` that exist in a `category` / `search` (sizes in size order) |
 | `GET /store/products/:slug` | Product page: `sizes`, `colors`, `variants[{ id, sku, size, color, price, inStock, available }]`, `images` |
 
 Card: `{ id, name, slug, category, priceFrom, priceTo, sizes, colors, inStock, image }`. `available` is exact up to 10 ("Only 3 left"), then 10.
@@ -199,7 +200,7 @@ Image URLs are stable: `…/api/v1/media/products/<id>/<image>-thumb.webp` redir
 | Endpoint | Purpose |
 |---|---|
 | `GET /admin/inventory/summary` | `{ variants, units, outOfStock, lowStock, retailValue }` |
-| `GET /admin/inventory/low-stock?outOfStock=&page=&limit=` | Variants at or below their own `lowStockThreshold`, emptiest first |
+| `GET /admin/inventory/low-stock?outOfStock=&search=&page=&limit=` | Variants at or below their own `lowStockThreshold`, emptiest first; `search`: product name or SKU |
 | `GET /admin/inventory/movements?variantId=&productId=&type=IN\|SALE\|ADJUST&from=&to=` | Stock history, newest first: `{ type, quantity, stockBefore, stockAfter, reason, user, order, product, variant }` |
 | `POST /admin/inventory/stock-in` | Goods received: `{ items: [{ variantId, quantity }], note? }` — all lines or none |
 | `POST /admin/inventory/adjust` | `{ mode: "set", variantId, quantity, reason, note? }` (stocktake count) or `{ mode: "delta", variantId, quantity: -2, reason, note? }`. `reason`: `COUNT`, `DAMAGED`, `LOST`, `RETURNED_TO_SUPPLIER`, `FOUND`, `OTHER` (needs `note`) |

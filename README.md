@@ -72,7 +72,8 @@ More in [backend/README.md](backend/README.md).
 | 15. GitHub Actions CI (types, lint, unit + e2e on Postgres/Redis, migration drift, Docker image boot), Dependabot | ✅ |
 | 16. Production: one-VM stack (API + PostgreSQL + Redis + daily S3 backups), images published by CI, deploy/rollback/restore scripts, GCP runbook | ✅ |
 | F1. Frontend foundation: design A, store + staff layouts, API client with automatic token refresh, Google/Telegram sign-in, home page, CI | ✅ |
-| F2–F7 | Store pages, bag + Bakong checkout, staff orders + POS, products + stock, reports, deployment |
+| F2. Store: category pages with filters (size, colour, price, in stock, sort), search, product page, guest bag merged after sign-in | ✅ |
+| F3–F7 | Bag + Bakong checkout, staff orders + POS, products + stock, reports, deployment |
 
 ## Domains
 

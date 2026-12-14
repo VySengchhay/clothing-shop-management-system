@@ -4,6 +4,29 @@ import type { Session, User } from '~/types/api';
 type Status = 'unknown' | 'signed-in' | 'guest';
 
 /**
+ * "This browser was signed in": a hint, not a secret (the login itself is the API's httpOnly
+ * cookie). Without it a visitor is a guest at once — no refresh request, no 401, on every page.
+ */
+const HINT_KEY = 'auth:signed-in';
+const hint = {
+  get: () => {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1';
+    } catch {
+      return true; // storage blocked: just ask the API
+    }
+  },
+  set: (on: boolean) => {
+    try {
+      if (on) localStorage.setItem(HINT_KEY, '1');
+      else localStorage.removeItem(HINT_KEY);
+    } catch {
+      // ignore
+    }
+  },
+};
+
+/**
  * Who is signed in. The access token lives in memory only (never localStorage); the refresh
  * token is an httpOnly cookie of the API that JavaScript cannot read. Reloading the page
  * restores the session with POST /auth/refresh.
@@ -24,12 +47,14 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = session.accessToken;
     user.value = session.user;
     status.value = 'signed-in';
+    hint.set(true);
   }
 
   function clear() {
     accessToken.value = null;
     user.value = null;
     status.value = 'guest';
+    hint.set(false);
   }
 
   /** New access token from the refresh cookie. Shared: many 401s at once → one refresh. */
@@ -55,7 +80,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Resolves once we know whether someone is signed in (first call restores the session). */
   async function ready(): Promise<void> {
-    if (status.value === 'unknown') await refresh();
+    if (status.value !== 'unknown' || import.meta.server) return;
+    if (!hint.get()) {
+      status.value = 'guest';
+      return;
+    }
+    await refresh();
   }
 
   async function logout() {
