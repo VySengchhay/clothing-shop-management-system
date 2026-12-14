@@ -63,6 +63,7 @@ async function scan() {
         size: item.size,
         color: item.color,
         unitPrice: item.price,
+        listPrice: item.listPrice,
         stock: item.stockQuantity,
       });
     }
@@ -259,7 +260,7 @@ onMounted(focusScan);
               type="button"
               :disabled="v.stockQuantity < 1"
               class="flex h-14 min-w-16 flex-col items-center justify-center border border-[#d9d9d9] px-3 hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:text-[#a3a3a3]"
-              :aria-label="`${color} ${v.size}, ${v.stockQuantity} left, ${formatUSD(v.price)}`"
+              :aria-label="`${color} ${v.size}, ${v.stockQuantity} left, ${formatUSD(v.salePrice ?? v.price)}`"
               @click="
                 addLine({
                   variantId: v.id,
@@ -267,7 +268,8 @@ onMounted(focusScan);
                   sku: v.sku,
                   size: v.size,
                   color: v.color,
-                  unitPrice: v.price,
+                  unitPrice: v.salePrice ?? v.price,
+                  listPrice: v.salePrice ? v.price : null,
                   stock: v.stockQuantity,
                 })
               "
@@ -351,7 +353,12 @@ onMounted(focusScan);
                   >{{ line.color }}, {{ line.size }}</span
                 ></span
               >
-              <span class="shrink-0">{{ formatUSD(Number(line.unitPrice) * line.quantity) }}</span>
+              <span class="shrink-0 text-right">
+                {{ formatUSD(Number(line.unitPrice) * line.quantity) }}
+                <s v-if="line.listPrice" class="block text-[13px] text-muted">{{
+                  formatUSD(Number(line.listPrice) * line.quantity)
+                }}</s>
+              </span>
             </div>
             <div class="mt-2 flex items-center justify-between">
               <div

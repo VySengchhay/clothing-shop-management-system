@@ -45,11 +45,26 @@ const sizes = computed(() =>
   }),
 );
 const selected = computed(() => ofColor.value.find((v) => v.size === size.value) ?? null);
+/** Price of the chosen size (or the colour's range); on sale also the price before. */
 const price = computed(() => {
-  if (selected.value) return formatUSD(selected.value.price);
-  const prices = ofColor.value.map((v) => Number(v.price));
-  return prices.length ? priceRange(String(Math.min(...prices)), String(Math.max(...prices))) : '';
+  const range = (values: string[]) => {
+    const n = values.map(Number);
+    return n.length ? { from: String(Math.min(...n)), to: String(Math.max(...n)) } : null;
+  };
+  if (selected.value)
+    return {
+      from: selected.value.price,
+      to: selected.value.price,
+      listFrom: selected.value.listPrice,
+      listTo: selected.value.listPrice,
+    };
+  const now = range(ofColor.value.map((v) => v.price));
+  const was = p.value.sale ? range(ofColor.value.map((v) => v.listPrice ?? v.price)) : null;
+  return now ? { ...now, listFrom: was?.from ?? null, listTo: was?.to ?? null } : null;
 });
+const saleEnds = computed(() =>
+  p.value.sale?.endsAt ? formatShopTime(p.value.sale.endsAt).split(',')[0] : null,
+);
 const colorInStock = computed(() => ofColor.value.some((v) => v.inStock));
 
 function pickColor(value: string) {
@@ -87,6 +102,7 @@ async function addToBag() {
       size: selected.value.size,
       color: selected.value.color,
       unitPrice: selected.value.price,
+      listPrice: selected.value.listPrice,
       imageUrl: images.value[0]?.thumbUrl ?? null,
     });
     toast.add({
@@ -146,6 +162,16 @@ useSeoMeta({
   ogTitle: p.value.name,
   ogImage: p.value.images[0]?.url ?? undefined,
 });
+
+// For "Recently viewed" on the home page.
+const recent = useRecentlyViewed();
+onMounted(() =>
+  recent.remember({
+    slug: p.value.slug,
+    name: p.value.name,
+    imageUrl: images.value[0]?.thumbUrl ?? null,
+  }),
+);
 </script>
 
 <template>
@@ -197,7 +223,17 @@ useSeoMeta({
         <h1 id="product-name" class="mt-2 text-[26px] font-semibold leading-tight sm:text-3xl">
           {{ p.name }}
         </h1>
-        <p class="display mt-2 text-[44px]">{{ price }}</p>
+        <p v-if="price" class="display mt-2 text-[44px]">
+          <StorePriceTag
+            :from="price.from"
+            :to="price.to"
+            :list-from="price.listFrom"
+            :list-to="price.listTo"
+          />
+        </p>
+        <p v-if="p.sale" class="mt-1 text-[15px] font-semibold text-alert">
+          {{ p.sale.percent }}% off{{ saleEnds ? ` until ${saleEnds}` : '' }}
+        </p>
 
         <!-- Colour -->
         <fieldset class="mt-6">

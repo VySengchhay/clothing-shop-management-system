@@ -4,6 +4,7 @@ import { money } from '../../common/money.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { heldQuantities } from '../inventory/stock-holds.js';
+import { priceOf, SALE_SELECT } from '../products/pricing.js';
 import { ProductImageUrls } from '../products/product-image-urls.js';
 import { MAX_CART_LINES, MAX_LINE_QUANTITY, type MergeCart } from './cart.schemas.js';
 
@@ -32,6 +33,7 @@ const CART_ITEM_SELECT = {
           name: true,
           slug: true,
           basePrice: true,
+          ...SALE_SELECT,
           isActive: true,
           deletedAt: true,
           images: {
@@ -71,7 +73,7 @@ export class CartService {
       const available = forSale
         ? Math.max(0, variant.stockQuantity - (held.get(item.variantId) ?? 0))
         : 0;
-      const unitPrice = variant.price ?? product.basePrice;
+      const { price: unitPrice, listPrice, percent } = priceOf(variant.price, product);
       const status: CartLineStatus =
         !forSale || available === 0
           ? 'UNAVAILABLE'
@@ -89,6 +91,8 @@ export class CartService {
         image: product.images[0] ? this.images.url(product.images[0].keyThumb) : null,
         quantity: item.quantity,
         unitPrice: money(unitPrice),
+        /** Before the sale (only when on sale). */
+        listPrice: percent ? money(listPrice) : null,
         lineTotal: money(unitPrice.times(item.quantity)),
         available: Math.min(available, MAX_LINE_QUANTITY),
         status,

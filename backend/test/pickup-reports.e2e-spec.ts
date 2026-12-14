@@ -332,9 +332,11 @@ describe('Pickup, issues, receipts and reports (e2e)', () => {
           sku: expect.any(String),
           quantity: 2,
           unitPrice: '12.50',
+          listPrice: null,
           lineTotal: '25.00',
         },
       ]);
+      expect(receipt.savings).toBe('0.00');
       expect(receipt.paidAtLocal).toMatch(/^\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/);
     });
 

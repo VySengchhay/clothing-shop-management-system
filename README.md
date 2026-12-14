@@ -79,6 +79,7 @@ More in [backend/README.md](backend/README.md).
 | F4. Staff orders (to prepare, ready, not collected, needs attention), hand over by pickup code, counter sale with cash and change, printed receipts | ✅ |
 | F5. Products (new, edit, photos, sizes and colours, prices, barcodes), stock (running low, receive goods, corrections, history), customers | ✅ |
 | F6. Reports (sales per day counter vs online, best sellers, stock by category, CSV), staff access and invites, activity log — admins only | ✅ |
+| Home and sale. New home page (featured product, new in, sale with countdown, best sellers, categories, how pickup works, recently viewed); “See all” pages; sale prices (percent off per product, optional dates) everywhere, counter included | ✅ |
 | F7 | Deployment (web image, vysengchhay.shop) |
 
 ## Domains

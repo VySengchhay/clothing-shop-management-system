@@ -12,6 +12,7 @@ const FIELD: Record<string, string> = {
   categoryId: 'category',
   description: 'description',
   isActive: 'on sale',
+  isFeatured: 'on the home page',
   slug: 'web address',
   phone: 'phone',
   email: 'email',
@@ -64,6 +65,14 @@ export function describeActivity(e: ActivityEntry): string {
       return `Product created: ${s(a.name)}`;
     case 'product.update':
       return what(`Product ${s(b.name) || s(a.name)}`);
+    case 'product.price_change':
+      return `Product ${s(b.name)}: price set to ${money(a.basePrice)}`;
+    case 'product.sale_set':
+      return `${s(b.name)}: ${s(a.percent)}% off${a.endsAt ? ` until ${formatShopTime(s(a.endsAt))}` : ''}${
+        a.startsAt ? `, from ${formatShopTime(s(a.startsAt))}` : ''
+      }`;
+    case 'product.sale_end':
+      return `${s(b.name)}: sale ended`;
     case 'product.delete':
       return `Product deleted: ${s(b.name)}`;
     case 'product_image.upload':
@@ -139,7 +148,7 @@ export function activityChanges(
   const show = (k: string, v: unknown) => {
     if (v === null || v === undefined || v === '') return '(empty)';
     if (k === 'price' || k === 'basePrice') return formatUSD(String(v));
-    if (k === 'isActive') return v ? 'yes' : 'no';
+    if (k === 'isActive' || k === 'isFeatured') return v ? 'yes' : 'no';
     if (k === 'role') return ROLE[String(v)] ?? String(v);
     if (k === 'status') return v === 'DISABLED' ? 'off' : 'on';
     const text = String(v);

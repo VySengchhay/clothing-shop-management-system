@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { priceOf, SALE_SELECT } from '../products/pricing.js';
 
 export interface RequestedLine {
   variantId: string;
@@ -15,6 +16,8 @@ export interface PricedLine {
   color: string;
   quantity: number;
   unitPrice: Prisma.Decimal;
+  /** The price before the sale, when sold at a discount; null otherwise. */
+  listPrice: Prisma.Decimal | null;
   lineTotal: Prisma.Decimal;
 }
 
@@ -28,7 +31,7 @@ export function mergeLines(lines: RequestedLine[]): RequestedLine[] {
 }
 
 /**
- * Looks up the current price of every line ON THE SERVER (the client never sends prices) and
+ * Looks up the current price (after any sale) of every line ON THE SERVER (the client never sends prices) and
  * copies the product details into the line, so receipts never change later (rule 04).
  * Variants must be on sale: active, in an active, not-deleted product.
  */
@@ -45,7 +48,9 @@ export async function priceLines(
       color: true,
       price: true,
       isActive: true,
-      product: { select: { name: true, basePrice: true, isActive: true, deletedAt: true } },
+      product: {
+        select: { name: true, basePrice: true, isActive: true, deletedAt: true, ...SALE_SELECT },
+      },
     },
   });
   const byId = new Map(variants.map((variant) => [variant.id, variant]));
@@ -60,7 +65,8 @@ export async function priceLines(
         { variantId: line.variantId },
       );
     }
-    const unitPrice = variant.price ?? variant.product.basePrice;
+    // The sale price when the product is on sale right now (rule 04: kept on the line).
+    const { price: unitPrice, listPrice, percent } = priceOf(variant.price, variant.product);
     return {
       variantId: variant.id,
       productName: variant.product.name,
@@ -69,6 +75,7 @@ export async function priceLines(
       color: variant.color,
       quantity: line.quantity,
       unitPrice,
+      listPrice: percent ? listPrice : null,
       lineTotal: unitPrice.times(line.quantity),
     };
   });

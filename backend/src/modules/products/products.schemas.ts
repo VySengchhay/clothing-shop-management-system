@@ -86,6 +86,8 @@ export const updateProductSchema = z
     categoryId: z.uuid(),
     basePrice: priceSchema,
     isActive: z.boolean(),
+    /** Shown large at the top of the home page. */
+    isFeatured: z.boolean(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change');
@@ -98,6 +100,8 @@ export const adminProductsQuerySchema = paginationQuerySchema.extend({
   isActive: z.stringbool().optional(),
   /** Only products with at least one active variant at or below its low-stock threshold. */
   lowStock: z.stringbool().optional(),
+  /** Only products on sale right now. */
+  onSale: z.stringbool().optional(),
 });
 export type AdminProductsQuery = z.infer<typeof adminProductsQuerySchema>;
 
@@ -111,7 +115,10 @@ export const storeProductsQuerySchema = paginationQuerySchema.extend({
   minPrice: priceSchema.optional(),
   maxPrice: priceSchema.optional(),
   inStock: z.stringbool().optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
+  /** Only products on sale right now. */
+  onSale: z.stringbool().optional(),
+  /** discount: biggest percent off first. */
+  sort: z.enum(['newest', 'price_asc', 'price_desc', 'name', 'discount']).default('newest'),
 });
 export type StoreProductsQuery = z.infer<typeof storeProductsQuerySchema>;
 
@@ -119,5 +126,31 @@ export type StoreProductsQuery = z.infer<typeof storeProductsQuerySchema>;
 export const storeFiltersQuerySchema = storeProductsQuerySchema.pick({
   category: true,
   search: true,
+  onSale: true,
 });
 export type StoreFiltersQuery = z.infer<typeof storeFiltersQuerySchema>;
+
+/**
+ * A sale: percent off every size and colour. Without dates it starts now and runs until it is
+ * ended (DELETE). With `endsAt` it ends by itself.
+ */
+export const saleSchema = z
+  .strictObject({
+    percent: z.number().int().min(1).max(90),
+    startsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    endsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  })
+  .refine((v) => !v.startsAt || !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), {
+    message: 'The end must be after the start',
+    path: ['endsAt'],
+  })
+  .refine((v) => !v.endsAt || new Date(v.endsAt) > new Date(), {
+    message: 'The end is already in the past',
+    path: ['endsAt'],
+  });
+export type Sale = z.infer<typeof saleSchema>;
+
+export const bestSellersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(48).default(24),
+});
+export type BestSellersQuery = z.infer<typeof bestSellersQuerySchema>;

@@ -3,6 +3,7 @@ import { compareSizes } from '../../common/sizes.js';
 
 export { compareSizes };
 import type { Prisma } from '../../generated/prisma/client.js';
+import { activePercent, priceOf, salePrice, SALE_SELECT, type ProductSale } from './pricing.js';
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
@@ -15,6 +16,7 @@ export const STORE_CARD_SELECT = {
   name: true,
   slug: true,
   basePrice: true,
+  ...SALE_SELECT,
   createdAt: true,
   category: { select: { name: true, slug: true } },
   variants: {
@@ -41,13 +43,37 @@ export interface StoreProductCard {
   name: string;
   slug: string;
   category: { name: string; slug: string };
-  /** Lowest and highest price over the active variants (equal when one price). */
+  /** Lowest and highest price over the active variants (equal when one price), after any sale. */
   priceFrom: string;
   priceTo: string;
+  /** On sale: the same range before the sale, the percent off, and when it ends (null = no end). */
+  sale: SaleInfo | null;
   sizes: string[];
   colors: string[];
   inStock: boolean;
   image: ImageRef | null;
+}
+
+export interface SaleInfo {
+  percent: number;
+  listFrom: string;
+  listTo: string;
+  endsAt: string | null;
+}
+
+/** Sale details for a response, or null when the product is not on sale now. */
+function saleInfo(product: ProductSale, listPrices: Prisma.Decimal[]): SaleInfo | null {
+  const percent = activePercent(product);
+  if (!percent || !listPrices.length) return null;
+  // Only when at least one price really goes down (not 30% off $0.01).
+  if (!listPrices.some((p) => salePrice(p, percent).lt(p))) return null;
+  const sorted = [...listPrices].sort((a, b) => a.comparedTo(b));
+  return {
+    percent,
+    listFrom: money(sorted[0]!),
+    listTo: money(sorted[sorted.length - 1]!),
+    endsAt: product.discountEndsAt?.toISOString() ?? null,
+  };
 }
 
 export function toStoreCard(
@@ -55,8 +81,11 @@ export function toStoreCard(
   imageUrl: (key: string) => string | null,
   held: Map<string, number> = new Map(),
 ): StoreProductCard {
-  const prices = row.variants.map((v) => v.price ?? row.basePrice);
-  const sorted = prices.length ? prices.sort((a, b) => a.comparedTo(b)) : [row.basePrice];
+  const listPrices = row.variants.length
+    ? row.variants.map((v) => v.price ?? row.basePrice)
+    : [row.basePrice];
+  const percent = activePercent(row);
+  const sorted = listPrices.map((p) => salePrice(p, percent)).sort((a, b) => a.comparedTo(b));
   const image = row.images[0];
   return {
     id: row.id,
@@ -65,6 +94,7 @@ export function toStoreCard(
     category: row.category,
     priceFrom: money(sorted[0]!),
     priceTo: money(sorted[sorted.length - 1]!),
+    sale: saleInfo(row, listPrices),
     sizes: unique(row.variants.map((v) => v.size)).sort(compareSizes),
     colors: unique(row.variants.map((v) => v.color)),
     inStock: row.variants.some((v) => v.stockQuantity - (held.get(v.id) ?? 0) > 0),
@@ -78,6 +108,7 @@ export const STORE_DETAIL_SELECT = {
   slug: true,
   description: true,
   basePrice: true,
+  ...SALE_SELECT,
   category: {
     select: { name: true, slug: true, parent: { select: { name: true, slug: true } } },
   },
@@ -93,6 +124,15 @@ export const STORE_DETAIL_SELECT = {
 
 type StoreDetailRow = Prisma.ProductGetPayload<{ select: typeof STORE_DETAIL_SELECT }>;
 
+/** `price` after any sale; `listPrice` before it (only when on sale). */
+function variantPrices(
+  variantPrice: Prisma.Decimal | null,
+  product: { basePrice: Prisma.Decimal } & ProductSale,
+): { price: string; listPrice: string | null } {
+  const { price, listPrice, percent } = priceOf(variantPrice, product);
+  return { price: money(price), listPrice: percent ? money(listPrice) : null };
+}
+
 /** How many units the store page says are left (never the exact warehouse count above this). */
 const SHOWN_STOCK_CAP = 10;
 
@@ -107,7 +147,7 @@ export function toStoreDetail(
       sku: v.sku,
       size: v.size,
       color: v.color,
-      price: money(v.price ?? row.basePrice),
+      ...variantPrices(v.price, row),
       inStock: v.stockQuantity - (held.get(v.id) ?? 0) > 0,
       /** Exact when 10 or fewer ("Only 3 left"), otherwise 10. */
       available: Math.max(0, Math.min(v.stockQuantity - (held.get(v.id) ?? 0), SHOWN_STOCK_CAP)),
@@ -121,6 +161,10 @@ export function toStoreDetail(
     description: row.description,
     category: row.category,
     basePrice: money(row.basePrice),
+    sale: saleInfo(
+      row,
+      row.variants.map((v) => v.price ?? row.basePrice),
+    ),
     sizes: unique(variants.map((v) => v.size)).sort(compareSizes),
     colors: unique(variants.map((v) => v.color)),
     inStock: variants.some((v) => v.inStock),
@@ -182,6 +226,8 @@ export const ADMIN_PRODUCT_SELECT = {
   description: true,
   basePrice: true,
   isActive: true,
+  isFeatured: true,
+  ...SALE_SELECT,
   createdAt: true,
   updatedAt: true,
   category: { select: { id: true, name: true, slug: true } },
@@ -203,7 +249,14 @@ type AdminProductRow = Prisma.ProductGetPayload<{ select: typeof ADMIN_PRODUCT_S
 
 export function toAdminProduct(row: AdminProductRow, imageUrl: (key: string) => string | null) {
   const variants = row.variants
-    .map((v) => toAdminVariant(v, row.basePrice))
+    .map((v) => {
+      const now = priceOf(v.price, row);
+      return {
+        ...toAdminVariant(v, row.basePrice),
+        /** What the counter charges now when on sale; null when not on sale. */
+        salePrice: now.percent ? money(now.price) : null,
+      };
+    })
     .sort((a, b) => a.color.localeCompare(b.color) || compareSizes(a.size, b.size));
   const active = variants.filter((v) => v.isActive);
   return {
@@ -213,6 +266,17 @@ export function toAdminProduct(row: AdminProductRow, imageUrl: (key: string) => 
     description: row.description,
     basePrice: money(row.basePrice),
     isActive: row.isActive,
+    isFeatured: row.isFeatured,
+    /** The sale as set (it may not have started, or may have ended). */
+    discount: row.discountPercent
+      ? {
+          percent: row.discountPercent,
+          startsAt: row.discountStartsAt?.toISOString() ?? null,
+          endsAt: row.discountEndsAt?.toISOString() ?? null,
+          /** On sale right now. */
+          active: activePercent(row) > 0,
+        }
+      : null,
     category: row.category,
     totalStock: active.reduce((sum, v) => sum + v.stockQuantity, 0),
     lowStockCount: active.filter((v) => v.isLowStock).length,

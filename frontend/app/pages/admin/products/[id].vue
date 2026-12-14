@@ -153,6 +153,11 @@ onMounted(() => {
         </form>
       </section>
 
+      <section class="mt-14" aria-labelledby="sale-h">
+        <h2 id="sale-h" class="mb-1 text-[20px] font-semibold">Sale</h2>
+        <AdminProductSale :product="product" @changed="(p) => (product = p)" />
+      </section>
+
       <section id="photos" class="mt-14 scroll-mt-6" aria-labelledby="photos-h">
         <h2 id="photos-h" class="mb-1 text-[20px] font-semibold">Photos</h2>
         <AdminProductPhotos :product-id="product.id" />

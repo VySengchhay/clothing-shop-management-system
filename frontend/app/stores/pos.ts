@@ -8,6 +8,8 @@ export interface SaleLine {
   size: string;
   color: string;
   unitPrice: string;
+  /** Before the sale, when on sale. */
+  listPrice?: string | null;
   quantity: number;
   /** Units on the shelf when added (the server checks again when the sale is saved). */
   stock: number;

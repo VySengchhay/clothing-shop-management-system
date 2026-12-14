@@ -35,7 +35,10 @@ defineProps<{ receipt: Receipt & { cashier?: string | null } }>();
         <tr v-for="item in receipt.items" :key="item.sku" class="align-top">
           <td class="py-1 pr-2">
             {{ item.name }}<br /><span class="text-[#555]"
-              >{{ item.variant }}, {{ item.quantity }} × {{ formatUSD(item.unitPrice) }}</span
+              >{{ item.variant }}, {{ item.quantity }} × {{ formatUSD(item.unitPrice)
+              }}<template v-if="item.listPrice">
+                (was {{ formatUSD(item.listPrice) }})</template
+              ></span
             >
           </td>
           <td class="py-1 text-right">{{ formatUSD(item.lineTotal) }}</td>
@@ -43,6 +46,10 @@ defineProps<{ receipt: Receipt & { cashier?: string | null } }>();
       </tbody>
     </table>
     <dl class="mt-3 space-y-0.5 border-t border-dashed border-[#999] pt-3 text-[13px]">
+      <div v-if="Number(receipt.savings) > 0" class="flex justify-between">
+        <dt>You saved</dt>
+        <dd>{{ formatUSD(receipt.savings) }}</dd>
+      </div>
       <div class="flex justify-between text-base font-bold">
         <dt>Total</dt>
         <dd>{{ formatUSD(receipt.total) }}</dd>

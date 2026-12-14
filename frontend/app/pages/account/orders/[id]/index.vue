@@ -125,6 +125,9 @@ async function cancel() {
           <span class="shrink-0">{{ formatUSD(item.lineTotal) }}</span>
         </li>
       </ul>
+      <p v-if="Number(order.savings) > 0" class="mt-3 flex justify-between text-[15px] text-alert">
+        <span>You saved</span><span>{{ formatUSD(order.savings) }}</span>
+      </p>
       <p class="mt-3 flex justify-between text-lg font-semibold">
         <span>Total</span><span>{{ formatUSD(order.total) }}</span>
       </p>

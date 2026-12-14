@@ -86,6 +86,12 @@ async function placeOrder() {
     placing.value = false;
   }
 }
+const savings = computed(() =>
+  (bag.cart?.items ?? []).reduce(
+    (sum, l) => sum + (l.listPrice ? (Number(l.listPrice) - Number(l.unitPrice)) * l.quantity : 0),
+    0,
+  ),
+);
 </script>
 
 <template>
@@ -181,6 +187,12 @@ async function placeOrder() {
             <span class="shrink-0">{{ formatUSD(item.lineTotal) }}</span>
           </li>
         </ul>
+        <p
+          v-if="savings > 0"
+          class="mt-3 flex justify-between text-[15px] font-semibold text-alert"
+        >
+          <span>You save</span><span>{{ formatUSD(savings) }}</span>
+        </p>
         <p class="mt-3 flex justify-between text-lg font-semibold">
           <span>Total</span><span>{{ formatUSD(bag.cart?.subtotal ?? '0') }}</span>
         </p>

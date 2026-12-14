@@ -66,10 +66,12 @@ export const envSchema = z.object({
   /** A paid online order not picked up after this many days is shown as overdue to staff. */
   PICKUP_OVERDUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
 
-  // ── Shop details printed on receipts ─────────────────────
+  // ── Shop details on receipts and the home page ───────────
   SHOP_NAME: z.string().trim().min(1).max(60).default('Clothing Shop'),
   SHOP_ADDRESS: z.string().trim().max(200).optional(),
   SHOP_PHONE: z.string().trim().max(30).optional(),
+  /** Pickup hours shown on the home page, e.g. "Every day 9:00–20:00". */
+  SHOP_HOURS: z.string().trim().max(100).optional(),
   RECEIPT_FOOTER: z.string().trim().max(200).default('Thank you for shopping with us!'),
 
   /** Limits per user/IP in Redis (see common/http/rate-limit.decorator.ts). Tests turn it off. */

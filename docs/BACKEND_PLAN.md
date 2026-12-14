@@ -5,7 +5,7 @@
 - One shop only, USD only, English only.
 - **Online store:** customers must log in (Google or Telegram) before checkout, pay with Bakong KHQR, and **pick up at the shop** (no delivery).
 - **POS:** staff sell at the counter, paid by cash (or KHQR).
-- No discount codes. No customer notifications for now (status is shown on the website).
+- Sale prices: percent off per product (optional start and end). No discount codes. No customer notifications for now (status is shown on the website).
 - **A paid order cannot be cancelled.**
 
 ## 2. Stack

@@ -13,6 +13,8 @@ export interface GuestLine {
   size: string;
   color: string;
   unitPrice: string;
+  /** Before the sale, when on sale (as seen when added). */
+  listPrice?: string | null;
   imageUrl: string | null;
 }
 

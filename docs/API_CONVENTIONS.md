@@ -160,11 +160,22 @@ User object: `{ id, email, name, avatarUrl, role, status, lastLoginAt, createdAt
 | Endpoint | Purpose |
 |---|---|
 | `GET /store/categories` | Active categories as a tree `[{ id, name, slug, children: [...] }]` |
-| `GET /store/products` | Product cards. Query: `search`, `category` (slug; a parent includes its sub-categories), `size`, `color`, `minPrice`, `maxPrice`, `inStock=true`, `sort=newest\|price_asc\|price_desc\|name`, `page`, `limit` (max 48) |
+| `GET /store/products` | Product cards. Query: `search`, `category` (slug; a parent includes its sub-categories), `size`, `color`, `minPrice`, `maxPrice`, `inStock=true`, `onSale=true`, `sort=newest\|price_asc\|price_desc\|name\|discount`, `page`, `limit` (max 48) |
 | `GET /store/products/filters` | For filter menus: `{ sizes, colors, price: { min, max } }` that exist in a `category` / `search` (sizes in size order) |
-| `GET /store/products/:slug` | Product page: `sizes`, `colors`, `variants[{ id, sku, size, color, price, inStock, available }]`, `images` |
+| `GET /store/products/best-sellers` | Most pieces sold (paid orders) in the last 30 days, best first. `limit` (max 48, default 24) |
+| `GET /store/products/:slug` | Product page: `sizes`, `colors`, `sale`, `variants[{ id, sku, size, color, price, listPrice, inStock, available }]`, `images` |
+| `GET /store/home` | The home page in one call: `{ featured, newArrivals, onSale, sale: { products, upToPercent, endsAt } \| null, bestSellers, categories[{ id, name, slug, productCount, image }], shop: { name, address, phone, hours } }` |
 
-Card: `{ id, name, slug, category, priceFrom, priceTo, sizes, colors, inStock, image }`. `available` is exact up to 10 ("Only 3 left"), then 10.
+Card: `{ id, name, slug, category, priceFrom, priceTo, sale, sizes, colors, inStock, image }`. `available` is exact up to 10 ("Only 3 left"), then 10.
+
+### Sale prices
+
+A product can be on sale: a percent off (1–90) every size and colour, sizes with their own price included, optionally between `startsAt` and `endsAt` (it starts and ends by itself). Prices are rounded half up to the cent and never go below $0.01.
+
+- Every price the store, the bag, checkout and the counter return is the sale price. `sale: { percent, listFrom, listTo, endsAt }` (cards, product page) and `listPrice` (variants, cart lines, scan, order lines) give the price before the sale; both are `null` when not on sale.
+- Order lines keep `unitPrice` (paid) and `listPrice` (before the sale); orders and receipts have `savings`.
+- `minPrice`/`maxPrice` and the price sorts use the normal price, not the sale price.
+- No discount codes.
 
 ### Admin (ADMIN + STAFF; delete = ADMIN only)
 
@@ -177,7 +188,9 @@ Card: `{ id, name, slug, category, priceFrom, priceTo, sizes, colors, inStock, i
 | `GET /admin/products` | Query: `search` (name/SKU/barcode), `categoryId`, `isActive`, `lowStock=true`, `page`, `limit` |
 | `GET /admin/products/:id` | Product with every variant (`stockQuantity`, `lowStockThreshold`, `isLowStock`, `priceOverride`) |
 | `POST /admin/products` | `{ name, categoryId, basePrice, slug?, description?, isActive?, variants?: [{ size, color, sku?, price?, lowStockThreshold?, barcode?, initialStock? }] }` |
-| `PATCH /admin/products/:id` | `{ name?, slug?, description?, categoryId?, basePrice?, isActive? }` |
+| `PATCH /admin/products/:id` | `{ name?, slug?, description?, categoryId?, basePrice?, isActive?, isFeatured? }` (`isFeatured`: large on the home page) |
+| `PUT /admin/products/:id/sale` | `{ percent: 1–90, startsAt?, endsAt? }` (ISO times). Audit `product.sale_set` |
+| `DELETE /admin/products/:id/sale` | End the sale now. Audit `product.sale_end` |
 | `DELETE /admin/products/:id` | Soft delete (ADMIN) |
 | `POST /admin/products/:id/variants` | Add a size/color |
 | `PATCH /admin/variants/:id` | `{ size?, color?, sku?, price? (null = use base price), lowStockThreshold?, barcode?, isActive? }` |

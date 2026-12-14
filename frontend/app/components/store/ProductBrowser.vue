@@ -6,7 +6,11 @@ import type { FilterState } from './FilterBar.vue';
  * Product list with filters, used by category pages and search. Filters live in the address
  * (?size=M&color=Black&price=15-30&stock=1&sort=price_asc), so a filtered page can be shared.
  */
-const props = defineProps<{ base: { category?: string; search?: string } }>();
+const props = defineProps<{
+  base: { category?: string; search?: string; onSale?: boolean };
+  /** Sort when none is chosen (the sale page starts with the biggest discount). */
+  defaultSort?: string;
+}>();
 const route = useRoute();
 const api = useApi();
 const PAGE_SIZE = 24;
@@ -16,7 +20,7 @@ const state = computed<FilterState>(() => ({
   size: one(route.query.size),
   color: one(route.query.color),
   price: one(route.query.price),
-  sort: one(route.query.sort) ?? 'newest',
+  sort: one(route.query.sort) ?? props.defaultSort ?? 'newest',
   inStock: route.query.stock === '1',
 }));
 
@@ -81,7 +85,7 @@ function change(patch: Partial<FilterState>) {
         color: next.color,
         price: next.price,
         stock: next.inStock ? '1' : undefined,
-        sort: next.sort === 'newest' ? undefined : next.sort,
+        sort: next.sort === (props.defaultSort ?? 'newest') ? undefined : next.sort,
       },
     },
     { replace: true },
@@ -97,6 +101,7 @@ function change(patch: Partial<FilterState>) {
       :filters="filters ?? null"
       :state="state"
       :total="total"
+      :discount-sort="!!base.onSale"
       @change="change"
     />
 

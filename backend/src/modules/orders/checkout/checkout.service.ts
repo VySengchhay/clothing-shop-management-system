@@ -131,7 +131,7 @@ export class CheckoutService {
           expiresAt: new Date(now.getTime() + this.holdMs),
           items: {
             create: priced.map(
-              ({ variantId, productName, sku, size, color, quantity, unitPrice, lineTotal }) => ({
+              ({
                 variantId,
                 productName,
                 sku,
@@ -139,6 +139,17 @@ export class CheckoutService {
                 color,
                 quantity,
                 unitPrice,
+                listPrice,
+                lineTotal,
+              }) => ({
+                variantId,
+                productName,
+                sku,
+                size,
+                color,
+                quantity,
+                unitPrice,
+                listPrice,
                 lineTotal,
               }),
             ),

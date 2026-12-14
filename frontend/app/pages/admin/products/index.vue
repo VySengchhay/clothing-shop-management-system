@@ -21,6 +21,7 @@ const SHOW = [
   { label: 'On sale', value: 'active' },
   { label: 'Hidden', value: 'hidden' },
   { label: 'Low stock', value: 'low' },
+  { label: 'On sale', value: 'sale' },
 ];
 
 const products = ref<AdminProductListItem[]>([]);
@@ -40,6 +41,7 @@ async function load(reset = true) {
       categoryId: f.category,
       isActive: f.show === 'active' ? true : f.show === 'hidden' ? false : undefined,
       lowStock: f.show === 'low' ? true : undefined,
+      onSale: f.show === 'sale' ? true : undefined,
       page: page.value,
       limit: 40,
     });
@@ -159,7 +161,17 @@ const categoryItems = computed(() => [
             <td class="pr-3 text-muted">
               {{ product.sizes.join(' ') }}<br />{{ product.colors.join(', ') }}
             </td>
-            <td class="pr-3 text-right">{{ formatUSD(product.basePrice) }}</td>
+            <td class="pr-3 text-right">
+              {{ formatUSD(product.basePrice) }}
+              <span
+                v-if="product.discount?.active"
+                class="block text-[12px] font-semibold text-alert"
+                >−{{ product.discount.percent }}%</span
+              >
+              <span v-if="product.isFeatured" class="block text-[12px] text-muted"
+                >on home page</span
+              >
+            </td>
             <td class="pr-3 text-right tabular-nums">
               {{ product.totalStock }}
               <span v-if="product.lowStockCount" class="block text-[12px] text-alert">

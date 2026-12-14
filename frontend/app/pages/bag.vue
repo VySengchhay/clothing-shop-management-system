@@ -13,6 +13,7 @@ interface Row {
   imageUrl: string | null;
   quantity: number;
   unitPrice: string;
+  listPrice: string | null;
   lineTotal: string;
   /** null: not known yet (guest bag) */
   available: number | null;
@@ -31,6 +32,7 @@ const rows = computed<Row[]>(() =>
         imageUrl: l.image?.url ?? null,
         quantity: l.quantity,
         unitPrice: l.unitPrice,
+        listPrice: l.listPrice,
         lineTotal: l.lineTotal,
         available: l.available,
         status: l.status,
@@ -44,6 +46,7 @@ const rows = computed<Row[]>(() =>
         imageUrl: l.imageUrl,
         quantity: l.quantity,
         unitPrice: l.unitPrice,
+        listPrice: l.listPrice ?? null,
         lineTotal: (Number(l.unitPrice) * l.quantity).toFixed(2),
         available: null,
         status: 'OK',
@@ -55,6 +58,12 @@ const subtotal = computed(() =>
     : rows.value.reduce((s, r) => s + Number(r.lineTotal), 0).toFixed(2),
 );
 const problems = computed(() => rows.value.some((r) => r.status !== 'OK'));
+/** Saved by sale prices on the lines that can be bought. */
+const savings = computed(() =>
+  rows.value
+    .filter((r) => r.status === 'OK' && r.listPrice)
+    .reduce((s, r) => s + (Number(r.listPrice) - Number(r.unitPrice)) * r.quantity, 0),
+);
 
 const busy = ref<string | null>(null);
 async function change(row: Row, quantity: number) {
@@ -108,7 +117,14 @@ onMounted(async () => {
               <NuxtLink :to="`/products/${row.slug}`" class="font-medium hover:underline">{{
                 row.name
               }}</NuxtLink>
-              <span class="shrink-0 font-medium">{{ formatUSD(row.lineTotal) }}</span>
+              <span class="shrink-0 text-right font-medium">
+                <span :class="row.listPrice ? 'text-alert' : ''">{{
+                  formatUSD(row.lineTotal)
+                }}</span>
+                <s v-if="row.listPrice" class="block text-sm font-normal text-muted">{{
+                  formatUSD(Number(row.listPrice) * row.quantity)
+                }}</s>
+              </span>
             </div>
             <p class="mt-0.5 text-sm text-muted">{{ row.color }}, {{ row.size }}</p>
             <p v-if="row.quantity > 1" class="text-sm text-muted">
@@ -172,6 +188,10 @@ onMounted(async () => {
           <div class="flex justify-between">
             <dt>Subtotal</dt>
             <dd>{{ formatUSD(subtotal) }}</dd>
+          </div>
+          <div v-if="savings > 0" class="flex justify-between font-semibold text-alert">
+            <dt>You save</dt>
+            <dd>{{ formatUSD(savings) }}</dd>
           </div>
           <div class="flex justify-between text-muted">
             <dt>Pickup at the shop</dt>

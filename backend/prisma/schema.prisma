@@ -188,18 +188,24 @@ model Category {
 }
 
 model Product {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  name        String    @db.VarChar(100)
-  slug        String    @unique @db.VarChar(120)
-  description String?
-  categoryId  String    @map("category_id") @db.Uuid
+  id               String    @id @default(uuid(7)) @db.Uuid
+  name             String    @db.VarChar(100)
+  slug             String    @unique @db.VarChar(120)
+  description      String?
+  categoryId       String    @map("category_id") @db.Uuid
   /// Default selling price; a variant may override it. Must be > 0.
-  basePrice   Decimal   @map("base_price") @db.Decimal(12, 2)
-  isActive    Boolean   @default(true) @map("is_active")
+  basePrice        Decimal   @map("base_price") @db.Decimal(12, 2)
+  isActive         Boolean   @default(true) @map("is_active")
+  /// Sale: percent off every size and colour (1–90, CHECK constraint), optionally between two times.
+  discountPercent  Int?      @map("discount_percent") @db.SmallInt
+  discountStartsAt DateTime? @map("discount_starts_at") @db.Timestamptz(3)
+  discountEndsAt   DateTime? @map("discount_ends_at") @db.Timestamptz(3)
+  /// Shown large at the top of the home page (the newest featured product wins).
+  isFeatured       Boolean   @default(false) @map("is_featured")
   /// Soft delete: old orders keep pointing at the product.
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   variants ProductVariant[]
@@ -207,6 +213,7 @@ model Product {
 
   @@index([categoryId])
   @@index([isActive, deletedAt])
+  @@index([isFeatured])
   @@map("products")
 }
 
@@ -349,16 +356,18 @@ model Order {
 
 /// Product details are copied at the time of sale so old receipts never change.
 model OrderItem {
-  id          String  @id @default(uuid(7)) @db.Uuid
-  orderId     String  @map("order_id") @db.Uuid
-  variantId   String  @map("variant_id") @db.Uuid
-  productName String  @map("product_name") @db.VarChar(100)
-  sku         String  @db.VarChar(64)
-  size        String  @db.VarChar(10)
-  color       String  @db.VarChar(30)
+  id          String   @id @default(uuid(7)) @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  variantId   String   @map("variant_id") @db.Uuid
+  productName String   @map("product_name") @db.VarChar(100)
+  sku         String   @db.VarChar(64)
+  size        String   @db.VarChar(10)
+  color       String   @db.VarChar(30)
   quantity    Int
-  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2)
-  lineTotal   Decimal @map("line_total") @db.Decimal(12, 2)
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(12, 2)
+  /// The price before the sale, when the item was sold at a discount (null otherwise).
+  listPrice   Decimal? @map("list_price") @db.Decimal(12, 2)
+  lineTotal   Decimal  @map("line_total") @db.Decimal(12, 2)
 
   order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)

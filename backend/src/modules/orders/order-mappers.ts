@@ -48,6 +48,7 @@ export const ORDER_DETAIL_SELECT = {
       color: true,
       quantity: true,
       unitPrice: true,
+      listPrice: true,
       lineTotal: true,
     },
   },
@@ -89,9 +90,20 @@ export function toOrderDetail(row: OrderDetailRow) {
     items: row.items.map((item) => ({
       ...item,
       unitPrice: money(item.unitPrice),
+      listPrice: toMoney(item.listPrice),
       lineTotal: money(item.lineTotal),
     })),
     itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
+    /** Saved by sale prices on this order (0.00 when nothing was on sale). */
+    savings: money(
+      row.items.reduce(
+        (sum, item) =>
+          item.listPrice
+            ? sum.plus(item.listPrice.minus(item.unitPrice).times(item.quantity))
+            : sum,
+        new Prisma.Decimal(0),
+      ),
+    ),
     subtotal: money(row.subtotal),
     total: money(row.total),
     currency: row.currency,

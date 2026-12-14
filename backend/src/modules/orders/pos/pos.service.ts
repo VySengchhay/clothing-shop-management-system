@@ -15,6 +15,7 @@ import { IdempotencyService } from '../../../infra/idempotency/idempotency.servi
 import { AuditService } from '../../audit/audit.service.js';
 import { InventoryService } from '../../inventory/inventory.service.js';
 import { mergeLines, priceLines } from '../order-lines.js';
+import { priceOf, SALE_SELECT } from '../../products/pricing.js';
 import {
   ORDER_DETAIL_SELECT,
   sumLines,
@@ -31,6 +32,12 @@ import type { CreateSale } from './pos.schemas.js';
  * Everything happens in ONE transaction: if any item is short, nothing is sold.
  * A counter sale is paid and handed over at once, so it goes straight to PICKED_UP.
  */
+/** Sale price for the counter, plus the price before the sale when on sale. */
+function scanPrice(variantPrice: Prisma.Decimal | null, product: Parameters<typeof priceOf>[1]) {
+  const { price, listPrice, percent } = priceOf(variantPrice, product);
+  return { price: money(price), listPrice: percent ? money(listPrice) : null };
+}
+
 @Injectable()
 export class PosService {
   private readonly logger = new Logger(PosService.name);
@@ -72,7 +79,9 @@ export class PosService {
         price: true,
         stockQuantity: true,
         isActive: true,
-        product: { select: { id: true, name: true, basePrice: true, isActive: true } },
+        product: {
+          select: { id: true, name: true, basePrice: true, isActive: true, ...SALE_SELECT },
+        },
       },
     });
     if (!variant) {
@@ -90,7 +99,7 @@ export class PosService {
       barcode: variant.barcode,
       size: variant.size,
       color: variant.color,
-      price: money(variant.price ?? variant.product.basePrice),
+      ...scanPrice(variant.price, variant.product),
       stockQuantity: variant.stockQuantity,
       forSale: variant.isActive && variant.product.isActive,
     };
@@ -132,7 +141,7 @@ export class PosService {
           pickedUpAt: now,
           items: {
             create: priced.map(
-              ({ variantId, productName, sku, size, color, quantity, unitPrice, lineTotal }) => ({
+              ({
                 variantId,
                 productName,
                 sku,
@@ -140,6 +149,17 @@ export class PosService {
                 color,
                 quantity,
                 unitPrice,
+                listPrice,
+                lineTotal,
+              }) => ({
+                variantId,
+                productName,
+                sku,
+                size,
+                color,
+                quantity,
+                unitPrice,
+                listPrice,
                 lineTotal,
               }),
             ),

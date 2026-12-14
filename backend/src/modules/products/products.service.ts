@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../../common/errors/app-error.js';
 import { Paginated } from '../../common/http/paginated.js';
@@ -7,6 +8,7 @@ import { compareSizes } from '../../common/sizes.js';
 import { slugify, uniqueSlug } from '../../common/slug.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { StockMovementType } from '../../generated/prisma/enums.js';
+import type { Env } from '../../config/env.schema.js';
 import { CatalogCacheService } from '../../infra/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -24,21 +26,57 @@ import {
 } from './product-mappers.js';
 import type {
   AdminProductsQuery,
+  BestSellersQuery,
   CreateProduct,
   CreateVariant,
   StoreFiltersQuery,
   StoreProductsQuery,
+  Sale,
   UpdateProduct,
 } from './products.schemas.js';
 import { ProductImageUrls } from './product-image-urls.js';
+import { onSaleWhere } from './pricing.js';
 
 export const productNotFound = () =>
   new AppError('PRODUCT_NOT_FOUND', 'Product not found.', HttpStatus.NOT_FOUND);
+
+export interface StoreHome {
+  featured: StoreProductCard | null;
+  newArrivals: StoreProductCard[];
+  onSale: StoreProductCard[];
+  sale: { products: number; upToPercent: number; endsAt: string | null } | null;
+  bestSellers: StoreProductCard[];
+  categories: {
+    id: string;
+    name: string;
+    slug: string;
+    productCount: number;
+    image: { url: string | null; alt: string | null } | null;
+  }[];
+  /** Where and when to collect orders. */
+  shop: { name: string; address: string | null; phone: string | null; hours: string | null };
+}
 
 export interface StoreFilters {
   sizes: string[];
   colors: string[];
   price: { min: string | null; max: string | null };
+}
+
+/** Newest first, but taking turns between categories, so a section is not all one kind. */
+function takeTurns(cards: StoreProductCard[], count: number): StoreProductCard[] {
+  const groups = new Map<string, StoreProductCard[]>();
+  for (const card of cards) {
+    const list = groups.get(card.category.slug) ?? [];
+    list.push(card);
+    groups.set(card.category.slug, list);
+  }
+  const lists = [...groups.values()];
+  const out: StoreProductCard[] = [];
+  for (let i = 0; out.length < count && lists.some((l) => l[i]); i++) {
+    for (const list of lists) if (list[i] && out.length < count) out.push(list[i]!);
+  }
+  return out;
 }
 
 /** Products the store shows: active, not deleted, in an active category. */
@@ -55,6 +93,7 @@ export class ProductsService {
     private readonly cache: CatalogCacheService,
     private readonly audit: AuditService,
     private readonly images: ProductImageUrls,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   // ─── Store ────────────────────────────────────────────────
@@ -70,7 +109,9 @@ export class ProductsService {
             ? [{ basePrice: 'desc' }, { name: 'asc' }]
             : query.sort === 'name'
               ? [{ name: 'asc' }]
-              : [{ createdAt: 'desc' }];
+              : query.sort === 'discount'
+                ? [{ discountPercent: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+                : [{ createdAt: 'desc' }];
 
       const [rows, total] = await this.prisma.$transaction([
         this.prisma.product.findMany({
@@ -102,6 +143,139 @@ export class ProductsService {
       );
       return toStoreDetail(row, this.images.url, held);
     });
+  }
+
+  /** Most pieces sold (paid orders) in the last 30 days, best first. Cached like the catalog. */
+  storeBestSellers(query: BestSellersQuery): Promise<StoreProductCard[]> {
+    return this.cache.getOrSet('products:best', query, async () => {
+      const ranked = await this.prisma.$queryRaw<{ product_id: string }[]>`
+        SELECT v.product_id
+          FROM order_items i
+          JOIN orders o ON o.id = i.order_id
+          JOIN product_variants v ON v.id = i.variant_id
+         WHERE o.status IN ('PAID', 'READY_FOR_PICKUP', 'PICKED_UP')
+           AND o.paid_at >= now() - interval '30 days'
+         GROUP BY v.product_id
+         ORDER BY sum(i.quantity) DESC, max(o.paid_at) DESC
+         LIMIT ${query.limit * 2}`;
+      return this.cardsInOrder(
+        ranked.map((r) => r.product_id),
+        query.limit,
+      );
+    });
+  }
+
+  /**
+   * Everything the home page shows, in one cached answer: the featured product, new arrivals,
+   * the sale, best sellers and the main categories with a photo each.
+   */
+  storeHome(): Promise<StoreHome> {
+    return this.cache.getOrSet('home', {}, async () => {
+      const [featuredRows, newArrivals, onSale, bestSellers, saleTotals] = await Promise.all([
+        this.prisma.product.findMany({
+          where: { ...VISIBLE, isFeatured: true, images: { some: {} } },
+          select: { id: true },
+          orderBy: { updatedAt: 'desc' },
+          take: 1,
+        }),
+        this.storeList({ sort: 'newest', page: 1, limit: 40 }),
+        this.storeList({ sort: 'discount', onSale: true, page: 1, limit: 8 }),
+        this.storeBestSellers({ limit: 8 }),
+        this.prisma.product.aggregate({
+          where: { ...VISIBLE, ...onSaleWhere() },
+          _count: true,
+          _max: { discountPercent: true },
+          _min: { discountEndsAt: true },
+        }),
+      ]);
+      const [featured] = featuredRows.length
+        ? await this.cardsInOrder(
+            featuredRows.map((r) => r.id),
+            1,
+          )
+        : [newArrivals.items.find((p) => p.image) ?? newArrivals.items[0] ?? null];
+
+      return {
+        featured: featured ?? null,
+        newArrivals: takeTurns(
+          newArrivals.items.filter((p) => p.id !== featured?.id),
+          8,
+        ),
+        onSale: onSale.items,
+        sale: saleTotals._count
+          ? {
+              products: saleTotals._count,
+              upToPercent: saleTotals._max.discountPercent ?? 0,
+              /** The soonest end among products on sale (null when none has an end). */
+              endsAt: saleTotals._min.discountEndsAt?.toISOString() ?? null,
+            }
+          : null,
+        bestSellers,
+        categories: await this.homeCategories(),
+        shop: {
+          name: this.config.get('SHOP_NAME', { infer: true }),
+          address: this.config.get('SHOP_ADDRESS', { infer: true }) ?? null,
+          phone: this.config.get('SHOP_PHONE', { infer: true }) ?? null,
+          hours: this.config.get('SHOP_HOURS', { infer: true }) ?? null,
+        },
+      };
+    });
+  }
+
+  /** Top-level categories that have products, each with its newest product photo. */
+  private async homeCategories(): Promise<StoreHome['categories']> {
+    const categories = await this.prisma.category.findMany({
+      where: { parentId: null, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, slug: true, children: { select: { id: true } } },
+    });
+    const out: StoreHome['categories'] = [];
+    for (const category of categories) {
+      const ids = [category.id, ...category.children.map((c) => c.id)];
+      const where = { ...VISIBLE, categoryId: { in: ids } };
+      const [count, withPhoto] = await Promise.all([
+        this.prisma.product.count({ where }),
+        this.prisma.product.findFirst({
+          where: { ...where, images: { some: {} } },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            images: {
+              orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+              take: 1,
+              select: { keyLarge: true, alt: true },
+            },
+          },
+        }),
+      ]);
+      if (!count) continue;
+      const image = withPhoto?.images[0];
+      out.push({
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+        productCount: count,
+        image: image ? { url: this.images.url(image.keyLarge), alt: image.alt } : null,
+      });
+    }
+    return out;
+  }
+
+  /** Store cards for these product ids, in this order, visible ones only. */
+  private async cardsInOrder(ids: string[], limit: number): Promise<StoreProductCard[]> {
+    if (!ids.length) return [];
+    const rows = await this.prisma.product.findMany({
+      where: { ...VISIBLE, id: { in: ids } },
+      select: STORE_CARD_SELECT,
+    });
+    const held = await heldQuantities(
+      this.prisma,
+      rows.flatMap((row) => row.variants.map((v) => v.id)),
+    );
+    const byId = new Map(rows.map((row) => [row.id, toStoreCard(row, this.images.url, held)]));
+    return ids
+      .map((id) => byId.get(id))
+      .filter((card): card is StoreProductCard => Boolean(card))
+      .slice(0, limit);
   }
 
   /** Sizes, colours and the price range of what a category page or a search shows. */
@@ -164,6 +338,7 @@ export class ProductsService {
     if (query.color) variant.color = { equals: query.color, mode: 'insensitive' };
     if (query.inStock) variant.stockQuantity = { gt: 0 };
     if (query.size || query.color || query.inStock) and.push({ variants: { some: variant } });
+    if (query.onSale) and.push(onSaleWhere());
 
     if (query.minPrice || query.maxPrice) {
       const range: Prisma.DecimalFilter = {};
@@ -195,6 +370,7 @@ export class ProductsService {
         ],
       });
     }
+    if (query.onSale) and.push(onSaleWhere());
     if (query.lowStock) {
       and.push({
         variants: {
@@ -284,10 +460,85 @@ export class ProductsService {
   }
 
   /** TC04: price $10 → $12 shows the new price everywhere (cache invalidated). */
+  /** Put a product on sale (or change its sale). Prices everywhere follow at once. */
+  async setSale(actorId: string, id: string, input: Sale): Promise<AdminProduct> {
+    const before = await this.prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      select: { name: true, discountPercent: true, discountStartsAt: true, discountEndsAt: true },
+    });
+    if (!before) throw productNotFound();
+    const data = {
+      discountPercent: input.percent,
+      discountStartsAt: input.startsAt ? new Date(input.startsAt) : null,
+      discountEndsAt: input.endsAt ? new Date(input.endsAt) : null,
+    };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.product.update({ where: { id }, data });
+      await this.audit.record(
+        {
+          userId: actorId,
+          action: 'product.sale_set',
+          entity: 'product',
+          entityId: id,
+          before: {
+            name: before.name,
+            percent: before.discountPercent,
+            startsAt: before.discountStartsAt?.toISOString() ?? null,
+            endsAt: before.discountEndsAt?.toISOString() ?? null,
+          },
+          after: {
+            percent: input.percent,
+            startsAt: input.startsAt ?? null,
+            endsAt: input.endsAt ?? null,
+          },
+        },
+        tx,
+      );
+    });
+    await this.cache.invalidate();
+    return this.adminGet(id);
+  }
+
+  /** End a sale now: back to normal prices. */
+  async endSale(actorId: string, id: string): Promise<AdminProduct> {
+    const before = await this.prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      select: { name: true, discountPercent: true },
+    });
+    if (!before) throw productNotFound();
+    if (before.discountPercent) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.product.update({
+          where: { id },
+          data: { discountPercent: null, discountStartsAt: null, discountEndsAt: null },
+        });
+        await this.audit.record(
+          {
+            userId: actorId,
+            action: 'product.sale_end',
+            entity: 'product',
+            entityId: id,
+            before: { name: before.name, percent: before.discountPercent },
+          },
+          tx,
+        );
+      });
+      await this.cache.invalidate();
+    }
+    return this.adminGet(id);
+  }
+
   async update(actorId: string, id: string, input: UpdateProduct): Promise<AdminProduct> {
     const before = await this.prisma.product.findFirst({
       where: { id, deletedAt: null },
-      select: { name: true, slug: true, basePrice: true, isActive: true, categoryId: true },
+      select: {
+        name: true,
+        slug: true,
+        basePrice: true,
+        isActive: true,
+        isFeatured: true,
+        categoryId: true,
+      },
     });
     if (!before) throw productNotFound();
     if (input.categoryId) await this.assertCategory(input.categoryId);

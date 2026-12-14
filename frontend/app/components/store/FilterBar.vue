@@ -13,6 +13,8 @@ const props = defineProps<{
   filters: StoreFilters | null;
   state: FilterState;
   total: number | null;
+  /** Offer "Biggest discount" (on the sale page). */
+  discountSort?: boolean;
 }>();
 const emit = defineEmits<{ change: [patch: Partial<FilterState>] }>();
 
@@ -29,12 +31,13 @@ const priceBands = computed(() => {
   return PRICE_BANDS.filter((band) => band.max >= min && band.min <= max);
 });
 
-const SORTS = [
+const SORTS = computed(() => [
+  ...(props.discountSort ? [{ label: 'Biggest discount', value: 'discount' }] : []),
   { label: 'Newest', value: 'newest' },
   { label: 'Price, low to high', value: 'price_asc' },
   { label: 'Price, high to low', value: 'price_desc' },
   { label: 'Name', value: 'name' },
-];
+]);
 
 const priceLabel = computed(() => PRICE_BANDS.find((b) => b.value === props.state.price)?.label);
 const hasFilters = computed(

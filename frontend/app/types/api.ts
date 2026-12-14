@@ -41,6 +41,13 @@ export interface Category {
   children?: Category[];
 }
 
+export interface SaleInfo {
+  percent: number;
+  listFrom: string;
+  listTo: string;
+  endsAt: string | null;
+}
+
 export interface ProductCard {
   id: string;
   name: string;
@@ -48,6 +55,8 @@ export interface ProductCard {
   category: { name: string; slug: string };
   priceFrom: string;
   priceTo: string;
+  /** On sale right now: the prices before the sale, percent off, and the end (null = no end). */
+  sale: SaleInfo | null;
   sizes: string[];
   colors: string[];
   inStock: boolean;
@@ -73,6 +82,8 @@ export interface ProductVariant {
   size: string;
   color: string;
   price: string;
+  /** Before the sale (only when on sale). */
+  listPrice: string | null;
   inStock: boolean;
   /** Units left, but never more than the store shows (10): "only 3 left". */
   available: number;
@@ -85,6 +96,7 @@ export interface ProductDetail {
   description: string | null;
   category: { name: string; slug: string; parent: { name: string; slug: string } | null };
   basePrice: string;
+  sale: SaleInfo | null;
   sizes: string[];
   colors: string[];
   inStock: boolean;
@@ -103,6 +115,7 @@ export interface CartLine {
   image: ImageRef | null;
   quantity: number;
   unitPrice: string;
+  listPrice: string | null;
   lineTotal: string;
   available: number;
   status: CartLineStatus;
@@ -127,6 +140,7 @@ export interface OrderLine {
   color: string;
   quantity: number;
   unitPrice: string;
+  listPrice: string | null;
   lineTotal: string;
 }
 
@@ -148,6 +162,8 @@ export interface Order {
   itemCount: number;
   subtotal: string;
   total: string;
+  /** Saved by sale prices (0.00 when nothing was on sale). */
+  savings: string;
   currency: string;
   pickupCode: string | null;
   note: string | null;
@@ -219,10 +235,12 @@ export interface Receipt {
     sku: string;
     quantity: number;
     unitPrice: string;
+    listPrice: string | null;
     lineTotal: string;
   }[];
   itemCount: number;
   subtotal: string;
+  savings: string;
   total: string;
   payment: {
     method: string;
@@ -290,6 +308,14 @@ export interface AdminProductListItem {
   slug: string;
   basePrice: string;
   isActive: boolean;
+  isFeatured: boolean;
+  /** The sale as set; `active` = on sale right now (it may not have started, or has ended). */
+  discount: {
+    percent: number;
+    startsAt: string | null;
+    endsAt: string | null;
+    active: boolean;
+  } | null;
   category: { id: string; name: string; slug: string };
   totalStock: number;
   lowStockCount: number;
@@ -306,6 +332,8 @@ export interface AdminVariant {
   color: string;
   price: string;
   priceOverride: string | null;
+  /** What the counter charges now when on sale; null when not on sale. */
+  salePrice?: string | null;
   stockQuantity: number;
   lowStockThreshold: number;
   isLowStock: boolean;
@@ -330,6 +358,7 @@ export interface ScanResult {
   size: string;
   color: string;
   price: string;
+  listPrice: string | null;
   stockQuantity: number;
   forSale: boolean;
 }
@@ -499,4 +528,21 @@ export interface ActivityEntry {
   after: Record<string, unknown> | null;
   ip: string | null;
   createdAt: string;
+}
+
+export interface StoreHome {
+  featured: ProductCard | null;
+  newArrivals: ProductCard[];
+  onSale: ProductCard[];
+  sale: { products: number; upToPercent: number; endsAt: string | null } | null;
+  bestSellers: ProductCard[];
+  categories: {
+    id: string;
+    name: string;
+    slug: string;
+    productCount: number;
+    image: ImageRef | null;
+  }[];
+  /** Where and when to collect orders. */
+  shop?: { name: string; address: string | null; phone: string | null; hours: string | null };
 }

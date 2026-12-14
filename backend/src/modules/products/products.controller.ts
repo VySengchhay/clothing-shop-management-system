@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -17,9 +18,13 @@ import { slugSchema } from '../../common/slug.js';
 import { Role } from '../../generated/prisma/enums.js';
 import {
   adminProductsQuerySchema,
+  bestSellersQuerySchema,
+  type BestSellersQuery,
   createProductSchema,
   createVariantSchema,
   idParam,
+  saleSchema,
+  type Sale,
   storeFiltersQuerySchema,
   storeProductsQuerySchema,
   type StoreFiltersQuery,
@@ -58,10 +63,31 @@ export class StoreProductsController {
     return this.products.storeFilters(query);
   }
 
+  @Get('best-sellers')
+  @ApiOperation({ summary: 'Most pieces sold in the last 30 days, best first' })
+  bestSellers(@Query({ schema: bestSellersQuerySchema }) query: BestSellersQuery) {
+    return this.products.storeBestSellers(query);
+  }
+
   @Get(':slug')
   @ApiOperation({ summary: 'Product page: sizes, colors, prices, availability, images' })
   detail(@Param('slug', { schema: slugSchema }) slug: string) {
     return this.products.storeDetail(slug);
+  }
+}
+
+@ApiTags('store')
+@Public()
+@Controller('store/home')
+export class StoreHomeController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Home page in one call: featured, new arrivals, sale, best sellers, categories',
+  })
+  home() {
+    return this.products.storeHome();
   }
 }
 
@@ -110,6 +136,22 @@ export class AdminProductsController {
     @Body({ schema: updateProductSchema }) body: UpdateProduct,
   ) {
     return this.products.update(actorId, id, body);
+  }
+
+  @Put('products/:id/sale')
+  @ApiOperation({ summary: 'Put on sale: percent off every size and colour, optional start/end' })
+  setSale(
+    @CurrentUser('id') actorId: string,
+    @Param('id', { schema: idParam }) id: string,
+    @Body({ schema: saleSchema }) body: Sale,
+  ) {
+    return this.products.setSale(actorId, id, body);
+  }
+
+  @Delete('products/:id/sale')
+  @ApiOperation({ summary: 'End the sale now (normal prices)' })
+  endSale(@CurrentUser('id') actorId: string, @Param('id', { schema: idParam }) id: string) {
+    return this.products.endSale(actorId, id);
   }
 
   @Delete('products/:id')
