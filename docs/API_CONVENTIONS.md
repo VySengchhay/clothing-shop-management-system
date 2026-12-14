@@ -86,6 +86,10 @@ Every change by staff, every payment confirmed by the system, every sign-in and 
 - Money: string with 2 decimals (`"12.50"`) plus `currency: "USD"`, so no floating-point errors.
 - Dates: ISO 8601 UTC (`2026-12-12T15:30:00.000Z`).
 
+## Sizes
+
+Written the way shops in Cambodia do: **XS, S, M, L, XL, 2XL, 3XL**. "XXL" (any case) is stored as "2XL", "XXXL" as "3XL", so one product never has both. Lists sort sizes XS → 3XL, then numbers (24 → 36), then kids' ages (4Y → 12Y). SKUs keep whatever they were created with.
+
 ## Auth
 
 Every route needs `Authorization: Bearer <accessToken>` unless it is public.
