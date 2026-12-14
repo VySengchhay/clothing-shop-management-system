@@ -10,7 +10,8 @@ async function signOut() {
 </script>
 
 <template>
-  <section class="mx-auto max-w-3xl px-4 pt-10 sm:px-6">
+  <section class="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
+    <BackLink class="-ml-0.5" fallback="/" />
     <h1 class="display text-[56px]">Your account</h1>
     <div v-if="auth.user" class="mt-6 flex items-center gap-4">
       <UAvatar :src="auth.user.avatarUrl ?? undefined" :alt="auth.user.name" size="xl" />

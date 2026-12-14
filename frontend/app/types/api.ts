@@ -344,3 +344,77 @@ export interface Customer {
   orderCount: number;
   totalSpent: string;
 }
+
+// ── Staff: products, stock, customers (F5) ─────────────────
+
+export interface AdminImage {
+  id: string;
+  thumbUrl: string;
+  url: string;
+  alt: string | null;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
+export interface AdminCategory {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  productCount: number;
+}
+
+export interface InventorySummary {
+  variants: number;
+  units: number;
+  outOfStock: number;
+  lowStock: number;
+  retailValue: string;
+}
+
+export interface LowStockItem {
+  id: string;
+  sku: string;
+  size: string;
+  color: string;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  outOfStock: boolean;
+  product: { id: string; name: string; isActive: boolean };
+}
+
+export type MovementType = 'IN' | 'SALE' | 'ADJUST';
+
+export interface StockMovement {
+  id: string;
+  type: MovementType;
+  quantity: number;
+  stockBefore: number;
+  stockAfter: number;
+  reason: string | null;
+  createdAt: string;
+  variant: { id: string; sku: string; size: string; color: string };
+  product: { id: string; name: string };
+  order: { id: string; orderNo: string } | null;
+  user: { id: string; name: string } | null;
+}
+
+export type AdjustReason =
+  'COUNT' | 'DAMAGED' | 'LOST' | 'RETURNED_TO_SUPPLIER' | 'FOUND' | 'OTHER';
+
+export interface CustomerDetail extends Customer {
+  note: string | null;
+  avatarUrl: string | null;
+  lastOrderAt: string | null;
+  createdAt: string;
+  recentOrders: {
+    id: string;
+    orderNo: string;
+    channel: 'ONLINE' | 'POS';
+    status: OrderStatus;
+    total: string;
+    createdAt: string;
+  }[];
+}

@@ -66,8 +66,11 @@ async function scan() {
         stock: item.stockQuantity,
       });
     }
-    query.value = '';
-    results.value = [];
+    // Clear only if nothing new was typed or scanned meanwhile.
+    if (query.value.trim() === code) {
+      query.value = '';
+      results.value = [];
+    }
   } catch (e) {
     // Not a code: the typed words search by name (results show below).
     if (toApiError(e).status !== 404)
@@ -434,11 +437,10 @@ onMounted(focusScan);
             <span class="display text-[56px]">{{ formatUSD(pos.total) }}</span>
           </p>
           <UFormField label="Cash received" class="mt-3" name="cash">
-            <UInputNumber
+            <NumberField
+              money
               v-model="cash"
               :min="0"
-              :step="0.5"
-              :format-options="{ style: 'currency', currency: 'USD' }"
               size="xl"
               class="w-full"
               :disabled="!pos.lines.length"

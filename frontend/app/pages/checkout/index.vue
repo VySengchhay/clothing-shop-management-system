@@ -90,6 +90,7 @@ async function placeOrder() {
 
 <template>
   <div class="mx-auto max-w-5xl px-4 pt-4 sm:px-6">
+    <BackLink class="-ml-0.5" fallback="/bag" label="Back to bag" />
     <h1 class="display text-[56px] sm:text-[80px]">Checkout</h1>
 
     <div class="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-10">

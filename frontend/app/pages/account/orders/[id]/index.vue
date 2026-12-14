@@ -47,7 +47,7 @@ async function cancel() {
 
 <template>
   <div class="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
-    <NuxtLink to="/account/orders" class="text-sm text-muted hover:text-ink">Your orders</NuxtLink>
+    <BackLink class="-ml-0.5" fallback="/account/orders" />
 
     <UAlert v-if="error" color="error" variant="soft" class="mt-6" :description="error" />
     <div v-else-if="!order" class="py-12 text-muted" role="status">Loading the order…</div>

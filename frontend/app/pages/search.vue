@@ -22,6 +22,7 @@ useSeoMeta({ robots: 'noindex' });
 
 <template>
   <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    <BackLink class="-ml-0.5" fallback="/" />
     <form role="search" class="pt-2" @submit.prevent="submit">
       <label for="search-input" class="sr-only">Search the shop</label>
       <div class="flex items-center gap-2 border-b-2 border-ink">

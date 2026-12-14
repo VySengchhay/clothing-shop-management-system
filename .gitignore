@@ -42,3 +42,6 @@ dump.rdb
 deploy/api.env
 deploy/backups/
 deploy/.deploy-history
+
+# Saved prices from npm run db:test-prices
+backend/price-backups/

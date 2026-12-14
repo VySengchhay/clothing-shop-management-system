@@ -28,6 +28,7 @@
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
     "db:seed:demo": "tsx prisma/seed/demo.ts",
+    "db:test-prices": "tsx prisma/seed/test-prices.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

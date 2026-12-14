@@ -31,7 +31,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="mx-auto flex max-w-sm flex-col px-4 pb-10 pt-12 sm:pt-20">
+  <section class="mx-auto flex max-w-sm flex-col px-4 pb-10 pt-4">
+    <BackLink fallback="/" class="-ml-0.5 mb-6 self-start sm:mb-12" />
     <h1 class="display text-[64px]">Sign in</h1>
     <p class="mt-3 text-[15px] leading-relaxed">
       Sign in to pay for your order and see its pickup code. We only use your name and email.

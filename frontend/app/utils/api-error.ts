@@ -33,3 +33,14 @@ export function toApiError(error: unknown): ApiError {
     body?.requestId,
   );
 }
+
+/** Plain words for "already used" errors on products and sizes. */
+export function duplicateMessage(err: ApiError): string {
+  const field = String(err.details?.field ?? '');
+  if (field.includes('size_color')) return 'This product already has that colour in that size.';
+  if (field.includes('sku')) return 'Another item already uses this SKU.';
+  if (field.includes('barcode')) return 'Another item already uses this barcode.';
+  if (field.includes('slug')) return 'Another product already uses this web address.';
+  if (field.includes('phone')) return 'Another customer already has this phone number.';
+  return err.message;
+}

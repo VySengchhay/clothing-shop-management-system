@@ -27,8 +27,8 @@ onMounted(() => load());
 
 <template>
   <div class="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
-    <NuxtLink to="/account" class="text-sm text-muted hover:text-ink">Your account</NuxtLink>
-    <h1 class="display mt-1 text-[56px] sm:text-[80px]">Orders</h1>
+    <BackLink class="-ml-0.5" fallback="/account" />
+    <h1 class="display text-[56px] sm:text-[80px]">Orders</h1>
 
     <UAlert v-if="error" color="error" variant="soft" class="mt-6" :description="error" />
     <div v-else-if="loading && !orders.length" class="py-12 text-muted" role="status">

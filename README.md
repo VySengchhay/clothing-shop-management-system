@@ -43,6 +43,8 @@ docker compose exec api npm run db:seed   # first admin + sample products
 docker compose exec api npm run db:seed:demo   # optional demo data: 100 products with pictures + a month of sales (never in production)
 ```
 
+**Cheap prices for testing real Bakong payments:** `docker compose exec api npm run db:test-prices` sets every product to $0.01–$0.10 and first saves the old prices to `backend/price-backups/` (not committed). Put them back with `docker compose exec api npm run db:test-prices -- --restore price-backups/<file>.json`.
+
 **Look inside the database** (DBeaver, TablePlus, psql): host `localhost`, port **5433**, database `clothing_shop`, user `shop`, password `shop_dev_password`. Port 5433 avoids a clash with any other PostgreSQL on your computer; inside Docker the API still uses 5432.
 
 - API: http://localhost:4000/api/v1 · Swagger: http://localhost:4000/docs
@@ -74,7 +76,9 @@ More in [backend/README.md](backend/README.md).
 | F1. Frontend foundation: design A, store + staff layouts, API client with automatic token refresh, Google/Telegram sign-in, home page, CI | ✅ |
 | F2. Store: category pages with filters (size, colour, price, in stock, sort), search, product page, guest bag merged after sign-in | ✅ |
 | F3. Bag, checkout (pickup phone, note), Bakong KHQR payment page (countdown, live status, save QR, test mode), your orders with pickup code and receipt | ✅ |
-| F4–F7 | Staff orders + POS, products + stock, reports, deployment |
+| F4. Staff orders (to prepare, ready, not collected, needs attention), hand over by pickup code, counter sale with cash and change, printed receipts | ✅ |
+| F5. Products (new, edit, photos, sizes and colours, prices, barcodes), stock (running low, receive goods, corrections, history), customers | ✅ |
+| F6–F7 | Reports, staff accounts, audit log; deployment |
 
 ## Domains
 

@@ -121,6 +121,7 @@ async function saveQr() {
 
 <template>
   <div class="mx-auto max-w-md px-4 pb-6 pt-2 sm:px-6">
+    <BackLink class="-ml-0.5" fallback="/account/orders" label="Your orders" direct />
     <div v-if="state === 'loading'" class="py-24 text-center text-muted" role="status">
       Preparing your payment…
     </div>

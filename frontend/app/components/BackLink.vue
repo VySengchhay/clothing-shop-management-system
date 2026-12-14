@@ -3,11 +3,13 @@
  * "Back": to the page the shopper came from on this site (keeping its filters and scroll),
  * or — when they arrived from outside (a shared link, Google) — to a sensible parent page.
  */
-const props = defineProps<{ fallback: string; label?: string }>();
+/** `direct`: always go to `fallback` (e.g. leaving the payment page must not reopen checkout). */
+const props = defineProps<{ fallback: string; label?: string; direct?: boolean }>();
 const router = useRouter();
 
 function goBack() {
-  const cameFromHere = import.meta.client && typeof window.history.state?.back === 'string';
+  const cameFromHere =
+    !props.direct && import.meta.client && typeof window.history.state?.back === 'string';
   if (cameFromHere) router.back();
   else navigateTo(props.fallback);
 }

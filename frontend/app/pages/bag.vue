@@ -77,6 +77,7 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-5xl px-4 pt-4 sm:px-6">
+    <BackLink class="-ml-0.5" fallback="/" />
     <h1 class="display text-[64px] sm:text-[88px]">Bag</h1>
 
     <div v-if="!bag.loaded" class="py-16 text-muted" role="status">Loading your bag…</div>
