@@ -279,7 +279,7 @@ Days are the shop's local days (`YYYY-MM-DD`, both ends included; default the la
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /admin/reports/sales?from=&to=` | **ADMIN.** `{ totals: { orders, items, revenue, averageOrder }, byChannel: { POS, ONLINE }, byPaymentMethod: { CASH, BAKONG }, days: [{ day, orders, items, revenue }] }` (every day, zeros included — ready for a chart) |
+| `GET /admin/reports/sales?from=&to=` | **ADMIN.** `{ totals: { orders, items, revenue, averageOrder }, byChannel: { POS, ONLINE }, byPaymentMethod: { CASH, BAKONG }, days: [{ day, orders, items, revenue, byChannel: { POS, ONLINE } }] }` (every day, zeros included — ready for a chart) |
 | `GET /admin/reports/top-products?from=&to=&limit=10&sortBy=quantity\|revenue` | **ADMIN.** `{ products: [{ rank, productId, name, category, quantity, revenue, orders }] }` |
 | `GET /admin/reports/inventory` | ADMIN + STAFF. Inventory summary + `categories: [{ name, products, variants, units, outOfStock, lowStock, retailValue }]` |
 

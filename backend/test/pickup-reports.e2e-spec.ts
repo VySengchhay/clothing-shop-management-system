@@ -426,10 +426,28 @@ describe('Pickup, issues, receipts and reports (e2e)', () => {
         },
       });
       expect(report.days).toEqual([
-        { day: '2019-03-14', orders: 0, items: 0, revenue: '0.00' },
-        { day: '2019-03-15', orders: 2, items: 4, revenue: '55.50' },
+        {
+          day: '2019-03-14',
+          orders: 0,
+          items: 0,
+          revenue: '0.00',
+          byChannel: { POS: '0.00', ONLINE: '0.00' },
+        },
+        {
+          day: '2019-03-15',
+          orders: 2,
+          items: 4,
+          revenue: '55.50',
+          byChannel: { POS: '30.00', ONLINE: '25.50' },
+        },
         // 17:30 UTC on the 15th is already the 16th in Phnom Penh.
-        { day: '2019-03-16', orders: 1, items: 1, revenue: '25.50' },
+        {
+          day: '2019-03-16',
+          orders: 1,
+          items: 1,
+          revenue: '25.50',
+          byChannel: { POS: '25.50', ONLINE: '0.00' },
+        },
       ]);
     });
 

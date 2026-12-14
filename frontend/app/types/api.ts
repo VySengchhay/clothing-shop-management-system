@@ -418,3 +418,85 @@ export interface CustomerDetail extends Customer {
     createdAt: string;
   }[];
 }
+
+// ── Admin: reports, staff, activity (F6) ───────────────────
+
+export interface SalesReport {
+  from: string;
+  to: string;
+  totals: { orders: number; items: number; revenue: string; averageOrder: string };
+  byChannel: Record<'POS' | 'ONLINE', { orders: number; revenue: string }>;
+  days: {
+    day: string;
+    orders: number;
+    items: number;
+    revenue: string;
+    byChannel?: Record<'POS' | 'ONLINE', string>;
+  }[];
+}
+
+export interface TopProduct {
+  rank: number;
+  productId: string;
+  name: string;
+  slug: string;
+  category: string;
+  quantity: number;
+  revenue: string;
+  orders: number;
+}
+
+export interface InventoryReport {
+  variants: number;
+  units: number;
+  outOfStock: number;
+  lowStock: number;
+  retailValue: string;
+  categories: {
+    categoryId: string;
+    name: string;
+    products: number;
+    variants: number;
+    units: number;
+    outOfStock: number;
+    lowStock: number;
+    retailValue: string;
+  }[];
+}
+
+export interface StaffUser {
+  id: string;
+  email: string | null;
+  name: string;
+  avatarUrl: string | null;
+  role: 'ADMIN' | 'STAFF' | 'CUSTOMER';
+  status: 'ACTIVE' | 'DISABLED';
+  lastLoginAt: string | null;
+  createdAt: string;
+  loginMethods: ('GOOGLE' | 'TELEGRAM')[];
+  telegramUsername: string | null;
+}
+
+export interface StaffInvite {
+  id: string;
+  email: string | null;
+  telegramUsername: string | null;
+  role: 'ADMIN' | 'STAFF';
+  status: 'PENDING' | 'ACCEPTED' | 'EXPIRED';
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+  invitedBy: { id: string; name: string } | null;
+}
+
+export interface ActivityEntry {
+  id: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  user: { id: string; name: string; role: string } | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip: string | null;
+  createdAt: string;
+}

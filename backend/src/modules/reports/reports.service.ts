@@ -44,19 +44,31 @@ export class ReportsService {
     });
   }
 
-  /** Revenue, orders and items per local day, with totals by channel and payment method. */
+  /**
+   * Revenue, orders and items per local day (with the counter / online split),
+   * and totals by channel and payment method.
+   */
   async sales(query: ReportRange) {
     const range = this.range(query);
     const inRange = this.paidIn(range);
 
     const [daily, byChannel, byMethod] = await this.prisma.$transaction([
       this.prisma.$queryRaw<
-        { day: string; orders: bigint; items: bigint; revenue: Prisma.Decimal }[]
+        {
+          day: string;
+          orders: bigint;
+          items: bigint;
+          revenue: Prisma.Decimal;
+          pos: Prisma.Decimal;
+          online: Prisma.Decimal;
+        }[]
       >`
         SELECT d::date::text                          AS day,
                count(o.id)                            AS orders,
                coalesce(sum(i.quantity), 0)::bigint   AS items,
-               coalesce(sum(o.total), 0)              AS revenue
+               coalesce(sum(o.total), 0)              AS revenue,
+               coalesce(sum(o.total) FILTER (WHERE o.channel = 'POS'), 0)    AS pos,
+               coalesce(sum(o.total) FILTER (WHERE o.channel = 'ONLINE'), 0) AS online
           FROM generate_series(${range.from}::date, ${range.to}::date, interval '1 day') d
           LEFT JOIN orders o
                  ON ${SOLD} AND ${inRange}
@@ -117,6 +129,7 @@ export class ReportsService {
         orders: Number(d.orders),
         items: Number(d.items),
         revenue: money(d.revenue),
+        byChannel: { POS: money(d.pos), ONLINE: money(d.online) },
       })),
     };
   }

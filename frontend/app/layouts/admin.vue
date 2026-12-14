@@ -11,6 +11,8 @@ const links = [
   { label: 'Stock', to: '/admin/stock' },
   { label: 'Customers', to: '/admin/customers' },
   { label: 'Reports', to: '/admin/reports', admin: true },
+  { label: 'Staff', to: '/admin/staff', admin: true },
+  { label: 'Activity', to: '/admin/activity', admin: true },
 ];
 const visible = computed(() => links.filter((l) => !l.admin || auth.isAdmin));
 const isActive = (l: { to: string; exact?: boolean }) =>

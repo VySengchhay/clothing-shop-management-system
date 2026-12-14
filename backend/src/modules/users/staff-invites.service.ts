@@ -138,20 +138,31 @@ export class StaffInvitesService {
   }
 
   async revoke(actorId: string, id: string, ip?: string): Promise<void> {
-    const deleted = await this.prisma.staffInvite.deleteMany({ where: { id, acceptedAt: null } });
-    if (deleted.count === 0) {
-      throw new AppError(
-        'INVITE_NOT_PENDING',
-        'Invite not found or already accepted.',
-        HttpStatus.NOT_FOUND,
+    await this.prisma.$transaction(async (tx) => {
+      const invite = await tx.staffInvite.findFirst({
+        where: { id, acceptedAt: null },
+        select: { email: true, telegramUsername: true, role: true },
+      });
+      if (!invite) {
+        throw new AppError(
+          'INVITE_NOT_PENDING',
+          'Invite not found or already accepted.',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      await tx.staffInvite.delete({ where: { id } });
+      // Who the invite was for, so the activity log still says it after the row is gone.
+      await this.audit.record(
+        {
+          userId: actorId,
+          action: 'staff_invite.revoke',
+          entity: 'staff_invite',
+          entityId: id,
+          before: invite,
+          ip,
+        },
+        tx,
       );
-    }
-    await this.audit.record({
-      userId: actorId,
-      action: 'staff_invite.revoke',
-      entity: 'staff_invite',
-      entityId: id,
-      ip,
     });
   }
 }

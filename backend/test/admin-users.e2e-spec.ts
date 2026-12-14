@@ -126,6 +126,11 @@ describe('Admin: users & staff invites (e2e)', () => {
       .delete(`/api/v1/admin/staff-invites/${res.body.data.id}`)
       .set('Authorization', `Bearer ${admin.token}`)
       .expect(204);
+    // The activity log keeps who the invite was for.
+    const log = await prisma.auditLog.findFirst({
+      where: { action: 'staff_invite.revoke', entityId: res.body.data.id },
+    });
+    expect(log?.before).toMatchObject({ telegramUsername: `e2e_${RUN}_new`, role: 'STAFF' });
     await api()
       .delete(`/api/v1/admin/staff-invites/${res.body.data.id}`)
       .set('Authorization', `Bearer ${admin.token}`)

@@ -78,7 +78,8 @@ More in [backend/README.md](backend/README.md).
 | F3. Bag, checkout (pickup phone, note), Bakong KHQR payment page (countdown, live status, save QR, test mode), your orders with pickup code and receipt | ✅ |
 | F4. Staff orders (to prepare, ready, not collected, needs attention), hand over by pickup code, counter sale with cash and change, printed receipts | ✅ |
 | F5. Products (new, edit, photos, sizes and colours, prices, barcodes), stock (running low, receive goods, corrections, history), customers | ✅ |
-| F6–F7 | Reports, staff accounts, audit log; deployment |
+| F6. Reports (sales per day counter vs online, best sellers, stock by category, CSV), staff access and invites, activity log — admins only | ✅ |
+| F7 | Deployment (web image, vysengchhay.shop) |
 
 ## Domains
 
