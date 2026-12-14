@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeSize } from '../../common/sizes.js';
 import { paginationQuerySchema } from '../../common/http/paginated.js';
 import { priceSchema } from '../../common/money.js';
 import { slugSchema } from '../../common/slug.js';
@@ -6,12 +7,7 @@ import { slugSchema } from '../../common/slug.js';
 export const idParam = z.uuid();
 
 /** "  xl " → "XL", "4y" → "4Y". */
-export const sizeSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(10)
-  .transform((value) => value.toUpperCase());
+export const sizeSchema = z.string().trim().min(1).max(10).transform(normalizeSize);
 
 /** "  navy   blue " → "Navy Blue", so "black" and "Black" are the same color. */
 export const colorSchema = z
@@ -42,7 +38,7 @@ export const createVariantSchema = z.strictObject({
   color: colorSchema,
   /** Generated when missing, e.g. "SFDJ-BLA-32". */
   sku: skuSchema.optional(),
-  /** Overrides the product's base price (e.g. XXL costs more). */
+  /** Overrides the product's base price (e.g. 2XL costs more). */
   price: priceSchema.optional(),
   lowStockThreshold: z.number().int().min(0).max(10_000).optional(),
   barcode: barcodeSchema.optional(),

@@ -1,18 +1,8 @@
 import { money, toMoney } from '../../common/money.js';
+import { compareSizes } from '../../common/sizes.js';
+
+export { compareSizes };
 import type { Prisma } from '../../generated/prisma/client.js';
-
-const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '3XL', '4XL', '5XL'];
-
-/** XS < S < M < L < XL…, then numbers (28 < 30 < 32), then anything else alphabetically. */
-export function compareSizes(a: string, b: string): number {
-  const ia = SIZE_ORDER.indexOf(a);
-  const ib = SIZE_ORDER.indexOf(b);
-  if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  const na = Number.parseFloat(a);
-  const nb = Number.parseFloat(b);
-  if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
-  return a.localeCompare(b, 'en', { numeric: true });
-}
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];

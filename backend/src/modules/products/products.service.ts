@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '../../common/errors/app-error.js';
 import { Paginated } from '../../common/http/paginated.js';
 import { money, toDecimal } from '../../common/money.js';
+import { compareSizes } from '../../common/sizes.js';
 import { slugify, uniqueSlug } from '../../common/slug.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { StockMovementType } from '../../generated/prisma/enums.js';
@@ -38,22 +39,6 @@ export interface StoreFilters {
   sizes: string[];
   colors: string[];
   price: { min: string | null; max: string | null };
-}
-
-const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-
-/** XS < S < M < L < XL; 24 < 26 < 28; 4Y < 6Y < 10Y; anything else alphabetically, last. */
-export function compareSizes(a: string, b: string): number {
-  const rank = (size: string): [number, number, string] => {
-    const letter = LETTER_SIZES.indexOf(size.toUpperCase());
-    if (letter >= 0) return [0, letter, size];
-    const number = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/i.exec(size);
-    if (number) return [number[2] ? 2 : 1, Number(number[1]), size];
-    return [3, 0, size];
-  };
-  const [ga, na, sa] = rank(a);
-  const [gb, nb, sb] = rank(b);
-  return ga - gb || na - nb || sa.localeCompare(sb);
 }
 
 /** Products the store shows: active, not deleted, in an active category. */

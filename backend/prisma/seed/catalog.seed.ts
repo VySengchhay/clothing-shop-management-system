@@ -109,10 +109,10 @@ const PRODUCTS: ProductSeed[] = [
     category: 'jackets',
     description: 'Water-resistant bomber jacket for the rainy season.',
     basePrice: '45.00',
-    sizes: ['M', 'L', 'XL', 'XXL'],
+    sizes: ['M', 'L', 'XL', '2XL'],
     colors: ['Olive', 'Black'],
     stock: 4, // low stock on purpose, to see the warning
-    sizePrice: { XXL: '49.00' },
+    sizePrice: { '2XL': '49.00' },
   },
 ];
 

@@ -135,7 +135,8 @@ describe('Catalog: categories, products, variants (e2e)', () => {
 
       const product = res.body.data;
       expect(product).toMatchObject({ basePrice: '10.00', totalStock: 40, isActive: true });
-      expect(product.variants.map((v: { size: string }) => v.size)).toEqual(['M', 'L', 'XXL']);
+      // Typed "XXL", stored the way Cambodian shops write it.
+      expect(product.variants.map((v: { size: string }) => v.size)).toEqual(['M', 'L', '2XL']);
       expect(product.variants[0]).toMatchObject({
         color: 'Black',
         price: '10.00',
