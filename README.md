@@ -73,7 +73,8 @@ More in [backend/README.md](backend/README.md).
 | 16. Production: one-VM stack (API + PostgreSQL + Redis + daily S3 backups), images published by CI, deploy/rollback/restore scripts, GCP runbook | ✅ |
 | F1. Frontend foundation: design A, store + staff layouts, API client with automatic token refresh, Google/Telegram sign-in, home page, CI | ✅ |
 | F2. Store: category pages with filters (size, colour, price, in stock, sort), search, product page, guest bag merged after sign-in | ✅ |
-| F3–F7 | Bag + Bakong checkout, staff orders + POS, products + stock, reports, deployment |
+| F3. Bag, checkout (pickup phone, note), Bakong KHQR payment page (countdown, live status, save QR, test mode), your orders with pickup code and receipt | ✅ |
+| F4–F7 | Staff orders + POS, products + stock, reports, deployment |
 
 ## Domains
 

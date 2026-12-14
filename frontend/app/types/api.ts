@@ -114,3 +114,124 @@ export interface Cart {
   subtotal: string;
   canCheckout: boolean;
 }
+
+export type OrderStatus =
+  'PENDING_PAYMENT' | 'PAID' | 'READY_FOR_PICKUP' | 'PICKED_UP' | 'EXPIRED' | 'CANCELLED';
+
+export interface OrderLine {
+  id: string;
+  variantId: string;
+  productName: string;
+  sku: string;
+  size: string;
+  color: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+}
+
+export interface OrderPayment {
+  id: string;
+  provider: 'CASH' | 'BAKONG';
+  status: 'PENDING' | 'PAID' | 'EXPIRED' | 'FAILED';
+  amount: string;
+  paidAt: string | null;
+}
+
+export interface Order {
+  id: string;
+  orderNo: string;
+  channel: 'POS' | 'ONLINE';
+  status: OrderStatus;
+  customer: { name: string; phoneDisplay: string | null } | null;
+  items: OrderLine[];
+  itemCount: number;
+  subtotal: string;
+  total: string;
+  currency: string;
+  pickupCode: string | null;
+  note: string | null;
+  payments: OrderPayment[];
+  expiresAt: string | null;
+  paidAt: string | null;
+  readyAt: string | null;
+  pickedUpAt: string | null;
+  createdAt: string;
+  pickupDueAt: string | null;
+  pickupOverdue: boolean;
+}
+
+export interface OrderListItem {
+  id: string;
+  orderNo: string;
+  status: OrderStatus;
+  total: string;
+  lines: number;
+  expiresAt: string | null;
+  paidAt: string | null;
+  pickedUpAt: string | null;
+  createdAt: string;
+  pickupDueAt: string | null;
+  pickupOverdue: boolean;
+}
+
+export interface BakongQr {
+  paymentId: string;
+  orderId: string;
+  orderNo: string;
+  status: string;
+  amount: string;
+  currency: string;
+  qr: string;
+  md5: string;
+  expiresAt: string;
+  merchantName: string;
+  mode: 'mock' | 'live';
+}
+
+export interface PaymentStatus {
+  orderId: string;
+  orderNo: string;
+  orderStatus: OrderStatus;
+  paymentStatus: string | null;
+  paidAt: string | null;
+  pickupCode: string | null;
+  expiresAt: string | null;
+}
+
+export interface MyCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  phoneDisplay: string | null;
+  email: string | null;
+}
+
+export interface Receipt {
+  shop: { name: string; address: string | null; phone: string | null };
+  orderNo: string;
+  channel: 'POS' | 'ONLINE';
+  paidAtLocal: string;
+  customer: { name: string; phoneDisplay: string | null } | null;
+  items: {
+    name: string;
+    variant: string;
+    sku: string;
+    quantity: number;
+    unitPrice: string;
+    lineTotal: string;
+  }[];
+  itemCount: number;
+  subtotal: string;
+  total: string;
+  payment: {
+    method: string;
+    label: string;
+    amount: string;
+    cashReceived: string | null;
+    change: string | null;
+  } | null;
+  pickupCode: string | null;
+  pickedUpAtLocal: string | null;
+  footer: string;
+}
