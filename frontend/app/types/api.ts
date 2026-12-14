@@ -235,3 +235,112 @@ export interface Receipt {
   pickedUpAtLocal: string | null;
   footer: string;
 }
+
+// ── Staff ─────────────────────────────────────────────────────
+
+export type OrderIssue = 'PAID_BUT_OUT_OF_STOCK' | 'PAYMENT_MISMATCH';
+
+export interface AdminOrderListItem {
+  id: string;
+  orderNo: string;
+  channel: 'POS' | 'ONLINE';
+  status: OrderStatus;
+  total: string;
+  paymentMethod: 'CASH' | 'BAKONG' | null;
+  lines: number;
+  customer: { id: string; name: string; phoneDisplay: string | null } | null;
+  createdBy: { id: string; name: string } | null;
+  issue: OrderIssue | null;
+  expiresAt: string | null;
+  paidAt: string | null;
+  pickedUpAt: string | null;
+  createdAt: string;
+  pickupDueAt: string | null;
+  pickupOverdue: boolean;
+}
+
+export interface AdminOrder extends Omit<Order, 'customer' | 'payments'> {
+  customer: { id: string; name: string; phoneDisplay: string | null } | null;
+  createdBy: { id: string; name: string } | null;
+  pickedUpBy: { id: string; name: string } | null;
+  issue: OrderIssue | null;
+  payments: (OrderPayment & { cashReceived: string | null; change: string | null })[];
+}
+
+export interface OrderCounts {
+  toPrepare: number;
+  readyForPickup: number;
+  overdue: number;
+  issues: number;
+  awaitingPayment: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  user: { id: string; name: string; role: Role } | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface AdminProductListItem {
+  id: string;
+  name: string;
+  slug: string;
+  basePrice: string;
+  isActive: boolean;
+  category: { id: string; name: string; slug: string };
+  totalStock: number;
+  lowStockCount: number;
+  variantCount: number;
+  sizes: string[];
+  colors: string[];
+  image: ImageRef | null;
+}
+
+export interface AdminVariant {
+  id: string;
+  sku: string;
+  size: string;
+  color: string;
+  price: string;
+  priceOverride: string | null;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  isLowStock: boolean;
+  barcode: string | null;
+  isActive: boolean;
+}
+
+export interface AdminProduct extends Omit<
+  AdminProductListItem,
+  'variantCount' | 'sizes' | 'colors' | 'image'
+> {
+  description: string | null;
+  images: ProductImage[];
+  variants: AdminVariant[];
+}
+
+export interface ScanResult {
+  variantId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  size: string;
+  color: string;
+  price: string;
+  stockQuantity: number;
+  forSale: boolean;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  phoneDisplay: string | null;
+  email: string | null;
+  type: 'ONLINE' | 'WALK_IN';
+  orderCount: number;
+  totalSpent: string;
+}

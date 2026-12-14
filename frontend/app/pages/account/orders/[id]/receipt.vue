@@ -18,7 +18,7 @@ const printReceipt = () => window.print();
 </script>
 
 <template>
-  <div class="mx-auto max-w-[380px] px-5 py-8 font-sans text-[14px] print:max-w-none print:p-0">
+  <div class="mx-auto max-w-[380px] px-5 py-8 print:max-w-none print:p-0">
     <div class="mb-6 flex gap-2 print:hidden">
       <UButton
         :to="`/account/orders/${route.params.id}`"
@@ -34,53 +34,6 @@ const printReceipt = () => window.print();
       />
     </div>
     <p v-if="error" class="text-alert">{{ error }}</p>
-    <article v-else-if="receipt" aria-label="Receipt">
-      <header class="text-center">
-        <p class="wordmark text-2xl">{{ receipt.shop.name }}</p>
-        <p v-if="receipt.shop.address" class="mt-1 text-[13px]">{{ receipt.shop.address }}</p>
-        <p v-if="receipt.shop.phone" class="text-[13px]">{{ receipt.shop.phone }}</p>
-      </header>
-      <dl class="mt-5 space-y-0.5 border-y border-dashed border-[#999] py-3 text-[13px]">
-        <div class="flex justify-between">
-          <dt>Receipt</dt>
-          <dd>{{ receipt.orderNo }}</dd>
-        </div>
-        <div class="flex justify-between">
-          <dt>Date</dt>
-          <dd>{{ receipt.paidAtLocal }}</dd>
-        </div>
-        <div v-if="receipt.customer" class="flex justify-between">
-          <dt>Customer</dt>
-          <dd>{{ receipt.customer.name }}</dd>
-        </div>
-      </dl>
-      <table class="mt-3 w-full text-[13px]">
-        <tbody>
-          <tr v-for="item in receipt.items" :key="item.sku" class="align-top">
-            <td class="py-1 pr-2">
-              {{ item.name }}<br /><span class="text-[#555]"
-                >{{ item.variant }}, {{ item.quantity }} × {{ formatUSD(item.unitPrice) }}</span
-              >
-            </td>
-            <td class="py-1 text-right">{{ formatUSD(item.lineTotal) }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <dl class="mt-3 border-t border-dashed border-[#999] pt-3">
-        <div class="flex justify-between text-base font-bold">
-          <dt>Total</dt>
-          <dd>{{ formatUSD(receipt.total) }}</dd>
-        </div>
-        <div v-if="receipt.payment" class="flex justify-between text-[13px]">
-          <dt>Paid with</dt>
-          <dd>{{ receipt.payment.label }}</dd>
-        </div>
-        <div v-if="receipt.pickupCode" class="flex justify-between text-[13px]">
-          <dt>Pickup code</dt>
-          <dd>{{ receipt.pickupCode }}</dd>
-        </div>
-      </dl>
-      <p class="mt-6 text-center text-[13px]">{{ receipt.footer }}</p>
-    </article>
+    <ReceiptView v-else-if="receipt" :receipt="receipt" />
   </div>
 </template>
