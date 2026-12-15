@@ -128,10 +128,16 @@ async function main(dir: string): Promise<void> {
           });
           for (const color of item.colors) {
             for (const size of sizes) {
+              // A SKU can already be taken (e.g. by a product deleted earlier): add -2, -3 …
+              const base = `${code}-${skuPart(color)}-${skuPart(size)}`;
+              let sku = base;
+              for (let n = 2; await tx.productVariant.findUnique({ where: { sku } }); n++) {
+                sku = `${base}-${n}`;
+              }
               const variant = await tx.productVariant.create({
                 data: {
                   productId: created.id,
-                  sku: `${code}-${skuPart(color)}-${skuPart(size)}`,
+                  sku,
                   size,
                   color,
                   stockQuantity: quantity,
