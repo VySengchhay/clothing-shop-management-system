@@ -178,11 +178,14 @@ function crossCheck(env: Env): string[] {
 export function validateEnv(input: Record<string, unknown>): Env {
   // "KEY=" in an env file means "not set": optional settings fall back to their default,
   // required ones are reported as missing.
-  const raw = Object.fromEntries(
-    Object.entries(input).filter(
-      ([, value]) => !(typeof value === 'string' && value.trim() === ''),
-    ),
-  );
+  const isEmpty = (value: unknown) => typeof value === 'string' && value.trim() === '';
+  const raw = Object.fromEntries(Object.entries(input).filter(([, value]) => !isEmpty(value)));
+  // Also take them out of process.env: ConfigService.get() falls back to process.env for keys
+  // the validated config does not have, and would hand back "" (e.g. S3_PUBLIC_BASE_URL= made
+  // every image URL relative, so photos did not load).
+  for (const [key, value] of Object.entries(input)) {
+    if (isEmpty(value) && process.env[key] === value) delete process.env[key];
+  }
   const result = envSchema.safeParse(raw);
   if (!result.success) {
     const problems = result.error.issues

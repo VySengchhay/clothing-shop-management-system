@@ -76,4 +76,13 @@ describe('validateEnv', () => {
     expect(env.SHOP_NAME).toBe('Clothing Shop');
     expect(() => validateEnv({ ...base, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
   });
+
+  it('KEY= is not set: removed from process.env too, so ConfigService never returns ""', () => {
+    process.env.S3_PUBLIC_BASE_URL = '';
+    process.env.SHOP_HOURS = '  ';
+    const env = validateEnv({ ...base, S3_PUBLIC_BASE_URL: '', SHOP_HOURS: '  ' });
+    expect(env.S3_PUBLIC_BASE_URL).toBeUndefined();
+    expect(process.env.S3_PUBLIC_BASE_URL).toBeUndefined();
+    expect(process.env.SHOP_HOURS).toBeUndefined();
+  });
 });

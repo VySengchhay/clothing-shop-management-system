@@ -29,7 +29,8 @@ export class StorageService {
 
   constructor(config: ConfigService<Env, true>) {
     this.bucket = config.get('S3_BUCKET', { infer: true });
-    this.publicBaseUrl = config.get('S3_PUBLIC_BASE_URL', { infer: true })?.replace(/\/+$/, '');
+    this.publicBaseUrl =
+      config.get('S3_PUBLIC_BASE_URL', { infer: true })?.replace(/\/+$/, '') || undefined;
 
     if (!this.bucket) {
       this.client = null;
