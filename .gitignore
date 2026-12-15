@@ -45,3 +45,6 @@ deploy/.deploy-history
 
 # Saved prices from npm run db:test-prices
 backend/price-backups/
+
+# Photos for npm run db:import-photos (large; keep them out of git)
+backend/seed-photos/

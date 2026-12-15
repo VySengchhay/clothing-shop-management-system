@@ -29,6 +29,7 @@
     "db:seed": "prisma db seed",
     "db:seed:demo": "tsx prisma/seed/demo.ts",
     "db:test-prices": "tsx prisma/seed/test-prices.ts",
+    "db:import-photos": "tsx prisma/seed/import-photos.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
