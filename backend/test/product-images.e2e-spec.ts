@@ -234,6 +234,8 @@ describe('Product images (e2e)', () => {
       /^http:\/\/localhost:9000\/test-bucket\/products\/.+X-Amz-Signature=fake$/,
     );
     expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    // The store is another origin: without this, browsers refuse to show the image.
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
 
     for (const bad of [
       '/api/v1/media/secrets/backup.sql',

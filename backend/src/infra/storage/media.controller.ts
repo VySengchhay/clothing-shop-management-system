@@ -30,6 +30,10 @@ export class MediaController {
     }
     const url = await this.storage.signedUrl(key);
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    // helmet() sets Cross-Origin-Resource-Policy: same-origin on everything, which stops the
+    // store (localhost:3000, vysengchhay.shop) from showing these images from the API's origin
+    // (ERR_BLOCKED_BY_RESPONSE.NotSameOrigin). Product photos are public: any page may show them.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.redirect(302, url);
   }
 }
