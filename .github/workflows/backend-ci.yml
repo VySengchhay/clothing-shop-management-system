@@ -130,6 +130,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build the website image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          target: runtime
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: ghcr.io/vysengchhay/clothing-shop-web:ci
+          load: true
+          cache-from: type=gha,scope=web
+
       # The same files and script as on the VM, with throw-away values.
       - name: Production settings for the test
         working-directory: deploy
@@ -178,7 +188,7 @@ jobs:
       - name: API logs
         if: always()
         working-directory: deploy
-        run: docker compose logs --tail 100 api migrate || true
+        run: docker compose logs --tail 100 api migrate web || true
 
   frontend:
     name: Frontend
@@ -239,7 +249,7 @@ jobs:
   # After the tests pass on main: publish the images the VM downloads (./deploy.sh).
   publish:
     name: Publish images
-    needs: [test, docker]
+    needs: [test, docker, frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -280,9 +290,21 @@ jobs:
             ghcr.io/vysengchhay/clothing-shop-api-migrate:latest
           cache-from: type=gha
 
+      - name: Publish the website image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          target: runtime
+          build-args: GIT_SHA=${{ github.sha }}
+          push: true
+          tags: |
+            ghcr.io/vysengchhay/clothing-shop-web:${{ steps.version.outputs.tag }}
+            ghcr.io/vysengchhay/clothing-shop-web:latest
+          cache-from: type=gha,scope=web
+
       - name: Summary
         run: |
           {
-            echo "### Published \`${{ steps.version.outputs.tag }}\`"
+            echo "### Published \`${{ steps.version.outputs.tag }}\` (API, migrate, website)"
             echo "On the VM: \`cd ~/clothing-shop-management-system/deploy && ./deploy.sh ${{ steps.version.outputs.tag }}\`"
           } >> "$GITHUB_STEP_SUMMARY"

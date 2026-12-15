@@ -3,9 +3,11 @@
 The project owner runs these steps. Every domain, password and key lives in two files **on the VM** (`deploy/.env`, `deploy/api.env`) — never in Git.
 
 ```
-customer ── https://api.vysengchhay.shop ──▶ Google HTTPS load balancer (certificate, HTTP→HTTPS)
-                                                    │ :4000 (only Google's ranges may connect)
+customer ── https://vysengchhay.shop      ──▶ Google HTTPS load balancer (certificates, HTTP→HTTPS,
+         ── https://api.vysengchhay.shop  ──▶   www → vysengchhay.shop)
+                                                    │ :3000 website  :4000 API (only Google's ranges)
                                      ┌──────────────▼──────────────── VM shop-api-1 (Singapore) ┐
+                                     │  web  (Nuxt store + staff area, image from ghcr.io)      │
                                      │  api  (image from ghcr.io, built by CI after the tests)  │
                                      │  postgres 16  ── data on the VM disk                     │
                                      │  redis 7      ── payment jobs, cache, rate limits        │
@@ -16,7 +18,7 @@ customer ── https://api.vysengchhay.shop ──▶ Google HTTPS load balance
 
 | Purpose | Domain |
 |---|---|
-| Store + admin (frontend, later) | `vysengchhay.shop` (`www` redirects here) |
+| Store + staff area | `vysengchhay.shop` (`www` redirects here) |
 | API | `api.vysengchhay.shop` |
 
 **What it costs (rough — check the [Google Cloud pricing calculator](https://cloud.google.com/products/calculator)):** an `e2-small` VM with a 30 GB disk, plus the load balancer's forwarding rule, plus a few cents of S3 storage. The load balancer is the biggest fixed cost; there is no database bill because PostgreSQL runs on the VM.
@@ -27,7 +29,7 @@ customer ── https://api.vysengchhay.shop ──▶ Google HTTPS load balance
 
 1. Code is merged into `main`.
 2. GitHub Actions runs every test, deploys the stack in a throw-away machine (migrations, backup, restore), and — only if all of that passes — publishes two images:
-   `ghcr.io/vysengchhay/clothing-shop-api:sha-<commit>` (+ `:latest`) and `…/clothing-shop-api-migrate:…`.
+   `ghcr.io/vysengchhay/clothing-shop-api:sha-<commit>` (+ `:latest`), `…/clothing-shop-api-migrate:…` and the website `…/clothing-shop-web:…`, all with the same tag.
    The run summary shows the exact command for the VM.
 3. On the VM: `cd ~/clothing-shop-management-system/deploy && ./deploy.sh sha-<commit>`
    (or `./deploy.sh` for the newest). It downloads the images, runs the migrations, restarts the API and checks `/ready`.
@@ -70,9 +72,9 @@ gcloud compute disks add-resource-policies shop-api-1 --zone=$ZONE \
 ### 2.2 Firewall
 
 ```bash
-# The load balancer and its health checks may reach the API port — nobody else.
+# The load balancer and its health checks may reach the website and API ports — nobody else.
 gcloud compute firewall-rules create shop-allow-lb \
-  --direction=INGRESS --action=ALLOW --rules=tcp:4000 \
+  --direction=INGRESS --action=ALLOW --rules=tcp:3000,tcp:4000 \
   --source-ranges=130.211.0.0/22,35.191.0.0/16 --target-tags=shop-api
 
 # SSH only through Google's IAP (the "SSH" button in the console uses it).
@@ -114,9 +116,9 @@ Fill in the two files (`nano .env`, `nano api.env`) — section 3 explains every
 
 ### 2.4 Let the VM download the images
 
-The first time CI publishes (after the first merge to `main` with this setup), GitHub creates two packages under your account. Make them **public** — they contain only code, which is already public in this repository; no secrets:
+The first time CI publishes (after the first merge to `main` with this setup), GitHub creates three packages under your account. Make them **public** — they contain only code, which is already public in this repository; no secrets:
 
-GitHub → your profile → **Packages** → `clothing-shop-api` → **Package settings** → **Change visibility** → Public. Same for `clothing-shop-api-migrate`.
+GitHub → your profile → **Packages** → `clothing-shop-api` → **Package settings** → **Change visibility** → Public. Same for `clothing-shop-api-migrate` and `clothing-shop-web`.
 
 *(Prefer private? Create a personal access token with only `read:packages`, then on the VM: `echo <token> | docker login ghcr.io -u VySengchhay --password-stdin`.)*
 
@@ -170,18 +172,68 @@ gcloud compute forwarding-rules create shop-http --global --load-balancing-schem
   --address=shop-lb-ip --target-http-proxy=shop-http-proxy --ports=80
 ```
 
-When the frontend is ready, it gets its own backend service, a host rule in `shop-lb` (`vysengchhay.shop`, `www`) and its own certificate added to the HTTPS proxy — the API keeps working meanwhile.
+#### The website on the same load balancer
+
+```bash
+# Port 3000 gets the name "web" (keep "api" in the list)
+gcloud compute instance-groups set-named-ports shop-api-group --zone=$ZONE --named-ports=api:4000,web:3000
+
+gcloud compute health-checks create http shop-web-health \
+  --port=3000 --request-path=/login --check-interval=10s --timeout=5s \
+  --healthy-threshold=2 --unhealthy-threshold=3
+gcloud compute backend-services create shop-web-backend --global \
+  --load-balancing-scheme=EXTERNAL_MANAGED --protocol=HTTP --port-name=web \
+  --health-checks=shop-web-health --timeout=30s --enable-logging
+gcloud compute backend-services add-backend shop-web-backend --global \
+  --instance-group=shop-api-group --instance-group-zone=$ZONE
+
+# A certificate for the shop's own address (and www), next to the API's
+gcloud compute ssl-certificates create shop-web-cert --global \
+  --domains=vysengchhay.shop,www.vysengchhay.shop
+gcloud compute target-https-proxies update shop-https-proxy \
+  --ssl-certificates=shop-api-cert,shop-web-cert
+
+# Routing by address: api → API, vysengchhay.shop → website, www → vysengchhay.shop
+B=https://www.googleapis.com/compute/v1/projects/$PROJECT/global/backendServices
+gcloud compute url-maps import shop-lb --global --quiet --source=/dev/stdin <<EOF
+name: shop-lb
+defaultService: $B/shop-web-backend
+hostRules:
+  - hosts: [api.vysengchhay.shop]
+    pathMatcher: api
+  - hosts: [vysengchhay.shop]
+    pathMatcher: web
+  - hosts: [www.vysengchhay.shop]
+    pathMatcher: www
+pathMatchers:
+  - name: api
+    defaultService: $B/shop-api-backend
+  - name: web
+    defaultService: $B/shop-web-backend
+  - name: www
+    defaultUrlRedirect:
+      hostRedirect: vysengchhay.shop
+      redirectResponseCode: MOVED_PERMANENTLY_DEFAULT
+      stripQuery: false
+EOF
+```
 
 ### 2.7 Namecheap DNS
 
 Namecheap → Domain List → `vysengchhay.shop` → **Manage** → **Advanced DNS** → Add record:
 **A Record**, Host `api`, Value = the load balancer IP from 2.6, TTL Automatic.
+**A Record**, Host `@` (the shop itself), the same IP.
+**A Record**, Host `www`, the same IP.
+Remove Namecheap's default parking records for `@` and `www` (CNAME / URL Redirect) if they are there.
 
 The certificate becomes active only after the DNS points to the load balancer (usually 15–60 minutes):
 
 ```bash
 gcloud compute ssl-certificates describe shop-api-cert --global --format='value(managed.status)'   # ACTIVE
+gcloud compute ssl-certificates describe shop-web-cert --global --format='value(managed.status)'   # ACTIVE
 curl -s https://api.vysengchhay.shop/ready
+curl -sI https://vysengchhay.shop | head -1               # HTTP/2 200
+curl -sI https://www.vysengchhay.shop | grep -i location  # https://vysengchhay.shop/
 ```
 
 ### 2.8 Services outside Google Cloud
@@ -212,7 +264,10 @@ curl -s https://api.vysengchhay.shop/ready
 
 | Variable | Value |
 |---|---|
-| `API_TAG` | Kept up to date by `deploy.sh` |
+| `API_TAG` | Kept up to date by `deploy.sh` (the same version for the API and the website) |
+| `PUBLIC_SITE_URL` | `https://vysengchhay.shop`: the website's address |
+| `PUBLIC_API_URL` | `https://api.vysengchhay.shop`: where the browser reaches the API |
+| `SHOP_NAME` | `Chochic & Co`: shown in the header and page titles |
 | `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | `openssl rand -hex 24` each (letters/digits only) |
 | `BACKUP_TIME` | `03:00` (shop time) |
 | `KEEP_LOCAL_DAYS` | `7` — dumps kept on the VM |

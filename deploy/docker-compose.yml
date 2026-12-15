@@ -1,6 +1,7 @@
 # Production on ONE Google Cloud VM, behind the HTTPS load balancer.
-# The API image comes from GitHub (built by CI after the tests pass); PostgreSQL and Redis
-# run next to it with their data on the VM's disk; a daily database backup goes to S3.
+# The API and website images come from GitHub (built by CI after the tests pass, same version
+# tag for both); PostgreSQL and Redis run next to them with their data on the VM's disk; a
+# daily database backup goes to S3.
 #
 # On the VM, in this folder:   ./deploy.sh              (latest version from main)
 #                              ./deploy.sh sha-1a2b3c4  (a given version, e.g. to roll back)
@@ -30,6 +31,24 @@ services:
     logging: &logging
       driver: json-file
       options: { max-size: '20m', max-file: '5' }
+
+  # The store and staff area (Nuxt). The browser calls the API on its public address;
+  # pages rendered on the server call it inside Docker.
+  web:
+    image: ghcr.io/vysengchhay/clothing-shop-web:${API_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NUXT_PUBLIC_API_BASE: '${PUBLIC_API_URL:-https://api.vysengchhay.shop}/api/v1'
+      NUXT_API_BASE_SERVER: http://api:4000/api/v1
+      NUXT_PUBLIC_SITE_URL: '${PUBLIC_SITE_URL:-https://vysengchhay.shop}'
+      NUXT_PUBLIC_SHOP_NAME: '${SHOP_NAME:-Chochic & Co}'
+    ports:
+      - '3000:3000' # the load balancer connects here (firewall: Google ranges only)
+    depends_on:
+      - api
+    mem_limit: 384m
+    logging: *logging
 
   # Release step: ./deploy.sh runs it before starting the new API version.
   migrate:
