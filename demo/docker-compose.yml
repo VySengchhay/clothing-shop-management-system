@@ -1,0 +1,173 @@
+# Demo server on ONE Google Cloud VM: everything in Docker, no load balancer.
+#
+#   browser ── http://<VM IP> ──▶ caddy :80 ─┬─ /api/*         → api   (NestJS)
+#                                            ├─ /shop-photos/* → storage (RustFS, product photos)
+#                                            └─ everything else → web  (Nuxt store + staff area)
+#
+# One address for the website, the API and the photos, so no CORS or cookie problems.
+# Later, for HTTPS: set SITE_ADDRESS and SITE_URL in .env to the domain (see README.md) and
+# Caddy gets the certificates by itself.
+#
+# Start / update:   docker compose pull && docker compose up -d
+# Logs:             docker compose logs -f api web
+# Stop:             docker compose down          (data stays in the volumes)
+
+name: shop-demo
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: '${SITE_ADDRESS:-:80}'
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # HTTPS certificates (later)
+      - caddy-config:/config
+    depends_on:
+      - api
+      - web
+    logging: *logging
+
+  web:
+    image: ghcr.io/vysengchhay/clothing-shop-web:${APP_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_BASE: '${SITE_URL:?set SITE_URL in .env}/api/v1'
+      NUXT_API_BASE_SERVER: http://api:4000/api/v1 # server-side rendering, inside Docker
+      NUXT_PUBLIC_SITE_URL: '${SITE_URL}'
+      NUXT_PUBLIC_SHOP_NAME: '${SHOP_NAME:-Chochic & Co}'
+    depends_on:
+      - api
+    mem_limit: 384m
+    logging: *logging
+
+  api:
+    image: ghcr.io/vysengchhay/clothing-shop-api:${APP_TAG:-latest}
+    restart: unless-stopped
+    env_file: ./api.env # Google, Telegram, Bakong, shop details (secrets: never commit)
+    environment:
+      # "development" lets the API run on plain http:// (production mode refuses it).
+      # Switch to "production" together with HTTPS.
+      NODE_ENV: '${API_MODE:-development}'
+      SWAGGER_ENABLED: 'false'
+      LOG_JSON: 'true'
+      PORT: '4000'
+      TRUST_PROXY_HOPS: '1' # behind Caddy
+      APP_URL: '${SITE_URL}'
+      FRONTEND_URL: '${SITE_URL}'
+      CORS_ORIGINS: '${SITE_URL}'
+      COOKIE_SECURE: '${COOKIE_SECURE:-false}'
+      GOOGLE_REDIRECT_URI: '${SITE_URL}/api/v1/auth/google/callback'
+      DATABASE_URL: 'postgresql://shop:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/clothing_shop?schema=public'
+      REDIS_URL: redis://redis:6379
+      # Photos: RustFS on this VM. Browsers fetch them through Caddy at SITE_URL/shop-photos/...
+      S3_BUCKET: shop-photos
+      S3_REGION: us-east-1
+      S3_ENDPOINT: http://storage:9000
+      S3_PRESIGN_ENDPOINT: '${SITE_URL}'
+      S3_FORCE_PATH_STYLE: 'true'
+      S3_ACCESS_KEY_ID: '${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}'
+      S3_SECRET_ACCESS_KEY: '${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}'
+      S3_PUBLIC_BASE_URL: ''
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    logging: *logging
+
+  # Applies new database migrations, then exits. Runs before every API start.
+  migrate:
+    image: ghcr.io/vysengchhay/clothing-shop-api-migrate:${APP_TAG:-latest}
+    restart: 'no'
+    environment:
+      DATABASE_URL: 'postgresql://shop:${POSTGRES_PASSWORD}@postgres:5432/clothing_shop?schema=public'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}'
+      POSTGRES_DB: clothing_shop
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shop -d clothing_shop']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  storage:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: 'false'
+      RUSTFS_ACCESS_KEY: '${STORAGE_ACCESS_KEY}'
+      RUSTFS_SECRET_KEY: '${STORAGE_SECRET_KEY}'
+    volumes:
+      - storage-data:/data
+    logging: *logging
+
+  # Creates the photo bucket the first time, then exits.
+  storage-init:
+    image: amazon/aws-cli:latest
+    restart: 'no'
+    depends_on:
+      - storage
+    environment:
+      AWS_ACCESS_KEY_ID: '${STORAGE_ACCESS_KEY}'
+      AWS_SECRET_ACCESS_KEY: '${STORAGE_SECRET_KEY}'
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://storage:9000 s3api head-bucket --bucket shop-photos 2>/dev/null && echo "bucket exists" && exit 0
+          aws --endpoint-url http://storage:9000 s3 mb s3://shop-photos && exit 0
+          sleep 2
+        done
+        echo "could not create the photo bucket" && exit 1
+    logging: *logging
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,21 @@
+# One address for the website, the API and the photos.
+# SITE_ADDRESS comes from .env:
+#   :80                                     → plain http on the VM's IP (now)
+#   vysengchhay.shop, www.vysengchhay.shop  → HTTPS, Caddy gets the certificates (later)
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	# Product photos: the API answers /api/v1/media/... with a short-lived signed link to
+	# /shop-photos/...; Caddy keeps the Host header, so the signature stays valid.
+	handle /shop-photos/* {
+		reverse_proxy storage:9000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -40,6 +40,11 @@ dump.rdb
 
 # Production files on the VM (deploy/)
 deploy/api.env
+demo/api.env
+
+# Demo data copied from the Mac (database + photos)
+demo-data.tar.gz
+.demo-export/
 deploy/backups/
 deploy/.deploy-history
 

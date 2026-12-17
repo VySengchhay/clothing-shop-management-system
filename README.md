@@ -20,6 +20,7 @@ Full-stack system for a single clothing shop: an **online store** (customers bro
 backend/    NestJS API
 frontend/   Nuxt 4 store + admin + POS
 deploy/     Production on the VM: docker-compose.yml, deploy.sh, restore.sh, daily backups
+demo/       Demo on one VM: docker-compose.yml with Caddy, data copy from the Mac (plain HTTP)
 docs/       Plans, API conventions, deployment notes
 ```
 
@@ -29,6 +30,7 @@ docs/       Plans, API conventions, deployment notes
 - [Frontend plan](docs/FRONTEND_PLAN.md)
 - [API conventions](docs/API_CONVENTIONS.md)
 - [Deployment on Google Cloud](docs/DEPLOYMENT_GCP.md)
+- [Demo server on Google Cloud](demo/README.md) (one VM, no load balancer)
 
 ## Getting started
 

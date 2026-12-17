@@ -190,6 +190,53 @@ jobs:
         working-directory: deploy
         run: docker compose logs --tail 100 api migrate web || true
 
+      # The demo server (demo/): Caddy on :80 in front of the website, the API and the photos.
+      - name: Demo server starts, serves pages and photos, imports data
+        working-directory: demo
+        run: |
+          (cd ../deploy && docker compose --profile release down)
+          cat > .env <<ENV
+          SITE_URL=http://127.0.0.1
+          SITE_ADDRESS=:80
+          APP_TAG=ci
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          STORAGE_ACCESS_KEY=$(openssl rand -hex 12)
+          STORAGE_SECRET_KEY=$(openssl rand -hex 24)
+          ENV
+          cat > api.env <<ENV
+          JWT_ACCESS_SECRET=ci-only-secret-ci-only-secret-ci-only-secret
+          BAKONG_MODE=mock
+          JOBS_ENABLED=false
+          ENV
+          docker compose config --quiet
+          docker compose up -d
+          up() {
+            for _ in $(seq 1 60); do
+              curl -fsS -o /dev/null http://127.0.0.1/api/v1/store/home && curl -fsS -o /dev/null http://127.0.0.1/login && return 0
+              sleep 2
+            done
+            return 1
+          }
+          up
+          curl -fsS http://127.0.0.1/ | grep -q 'id="__nuxt"'
+          # A copy of "the Mac's data": this database plus one photo, loaded with import-data.sh
+          key=products/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222-thumb.webp
+          mkdir -p "/tmp/demo-data/photos/$(dirname "$key")"
+          echo photo-ok > "/tmp/demo-data/photos/$key"
+          docker compose exec -T postgres pg_dump -U shop -d clothing_shop -Fc --no-owner --no-privileges \
+            > /tmp/demo-data/database.dump
+          tar -czf /tmp/demo-data.tar.gz -C /tmp/demo-data .
+          echo REPLACE | ./import-data.sh /tmp/demo-data.tar.gz
+          up
+          # /api/v1/media → signed link → Caddy /shop-photos → storage
+          test "$(curl -fsSL "http://127.0.0.1/api/v1/media/$key")" = photo-ok
+          echo "demo server OK"
+
+      - name: Demo logs
+        if: failure()
+        working-directory: demo
+        run: docker compose logs --tail 80 || true
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
